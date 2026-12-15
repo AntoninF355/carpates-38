@@ -24,6 +24,9 @@ export interface World {
   colliders: Collider[];
   /** Objets qui projettent des ombres. */
   casters: AbstractMesh[];
+  wreck: Mesh;
+  /** Milieu du fuselage, là où Henri fouille l'épave. */
+  wreckCenter: Vector3;
 }
 
 function makeTreeTemplate(scene: Scene): Mesh {
@@ -123,6 +126,8 @@ export function buildWorld(scene: Scene, terrain: Terrain): World {
 
   const wreck = buildWreck(scene, terrain, colliders);
   casters.push(wreck);
+  const mid = colliders[1];
+  const wreckCenter = new Vector3(mid.x, terrain.heightAt(mid.x, mid.z), mid.z);
 
   const free = (x: number, z: number, campMin: number) =>
     Math.hypot(x - CAMP.x, z - CAMP.z) > campMin && Math.hypot(x - WRECK.x, z - WRECK.z) > 7;
@@ -173,5 +178,5 @@ export function buildWorld(scene: Scene, terrain: Terrain): World {
     casters.push(rock);
   }
 
-  return { trees, colliders, casters };
+  return { trees, colliders, casters, wreck, wreckCenter };
 }

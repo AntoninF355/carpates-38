@@ -1,5 +1,6 @@
 import {
   AbstractEngine,
+  AbstractMesh,
   Color3,
   Mesh,
   MeshBuilder,
@@ -8,12 +9,15 @@ import {
   StandardMaterial,
   Vector3,
 } from "@babylonjs/core";
+import { Hud } from "../ui/Hud";
 import { Campfire } from "./Campfire";
 import { DayNight } from "./DayNight";
 import { Footprints } from "./Footprints";
+import { buildInteractables, type Interactable } from "./Interactables";
 import { IsoCamera } from "./IsoCamera";
 import { Player } from "./Player";
 import { Snow } from "./Snow";
+import { MAX_WOOD, Survival, type Gauge } from "./Survival";
 import { CAMP, Terrain } from "./terrain";
 import { radialTexture } from "./util";
 import { buildWorld, type Collider, type Tree } from "./world";
@@ -23,6 +27,14 @@ const MOVE_KEYS: Record<string, [number, number]> = {
   KeyS: [0, -1], ArrowDown: [0, -1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0],
   KeyD: [1, 0], ArrowRight: [1, 0],
+};
+
+const SLEEP_SPEED = 40; // le temps passe 40 fois plus vite pendant le sommeil
+const WARNINGS: Record<Gauge, string> = {
+  warmth: "Henri grelotte. Il lui faut un feu.",
+  food: "Henri a faim.",
+  energy: "Henri tombe de fatigue.",
+  health: "Henri est au bord de l'épuisement.",
 };
 
 export class Game {
@@ -38,17 +50,27 @@ export class Game {
   private colliders: Collider[];
   private sunShadow: ShadowGenerator;
   private marker: Mesh;
-  private markerMat: StandardMaterial;
   private markerLife = 0;
+
+  readonly survival = new Survival();
+  private hud = new Hud();
+  private items: Interactable[];
+  private meshToItem = new Map<AbstractMesh, Interactable>();
+  private pending: Interactable | null = null;
+  private warned = new Set<Gauge>();
 
   private keys = new Set<string>();
   private pointerHeld = false;
   private started = false;
   private fast = false;
+  private sleeping = false;
+  private sleptHours = 0;
+  private dead = false;
 
   private clockEl = document.getElementById("clock")!;
   private vignetteEl = document.getElementById("vignette")!;
   private lastClock = "";
+  private keyLabel = (_code: string, fallback: string) => fallback;
 
   constructor(engine: AbstractEngine, private canvas: HTMLCanvasElement) {
     const scene = (this.scene = new Scene(engine));
@@ -68,6 +90,11 @@ export class Game {
     this.prints = new Footprints(scene, this.terrain);
     this.snow = new Snow(scene, particleTex);
 
+    this.items = buildInteractables(
+      scene, this.terrain, this.trees, this.colliders, world.wreck, world.wreckCenter, this.fire.meshes,
+    );
+    for (const i of this.items) for (const m of i.meshes) this.meshToItem.set(m, i);
+
     // Ombres : le soleil le jour, le feu la nuit. Jamais les deux en même temps.
     this.sunShadow = new ShadowGenerator(2048, this.dayNight.sun);
     this.sunShadow.usePercentageCloserFiltering = true;
@@ -81,37 +108,64 @@ export class Game {
 
     // Repère de destination au clic
     this.marker = MeshBuilder.CreateTorus("marker", { diameter: 0.6, thickness: 0.05, tessellation: 20 }, scene);
-    this.markerMat = new StandardMaterial("markerMat", scene);
-    this.markerMat.emissiveColor = new Color3(1, 0.95, 0.85);
-    this.markerMat.disableLighting = true;
-    this.marker.material = this.markerMat;
+    const markerMat = new StandardMaterial("markerMat", scene);
+    markerMat.emissiveColor = new Color3(1, 0.95, 0.85);
+    markerMat.disableLighting = true;
+    this.marker.material = markerMat;
     this.marker.isPickable = false;
     this.marker.setEnabled(false);
 
     this.bindInput();
     this.setupHint();
+    document.getElementById("death")!.addEventListener("click", () => this.respawn());
   }
 
   start() {
     this.started = true;
     this.canvas.focus();
+    this.hud.say("Le blizzard s'est calmé. Il faut garder ce feu en vie jusqu'au matin.", 6);
   }
 
   onResize() {
     this.cam.updateOrtho();
   }
 
+  /** Heure absolue de jeu, pour les réapparitions. */
+  private get now() {
+    return this.dayNight.day * 24 + this.dayNight.time;
+  }
+
   update(dtRaw: number) {
     const dt = Math.min(dtRaw, 0.1);
-    if (this.started) this.dayNight.advance(dt * (this.fast ? 10 : 1));
+    const running = this.started && !this.dead;
+    const speed = this.sleeping ? SLEEP_SPEED : this.fast ? 10 : 1;
+    const gameHours = running ? (dt * speed * 24) / this.dayNight.secondsPerDay : 0;
+    this.dayNight.addHours(gameHours);
     const env = this.dayNight.update(this.cam.radius);
 
     this.dayNight.sun.shadowEnabled = env.sunUp && env.daylight > 0.5;
-    this.fire.light.shadowEnabled = !this.dayNight.sun.shadowEnabled;
+    this.fire.light.shadowEnabled = !this.dayNight.sun.shadowEnabled && this.fire.strength > 0;
 
-    if (this.started) {
-      const moved = this.player.update(dt, this.keyboardDirection(), this.colliders);
+    let moved = 0;
+    if (running && !this.sleeping) {
+      const speedFactor = this.survival.exhausted ? 0.6 : 1;
+      moved = this.player.update(dt, this.keyboardDirection(), this.colliders, speedFactor);
       this.prints.advance(this.player.position.x, this.player.position.z, this.player.facing, moved);
+      this.checkPendingInteraction();
+    }
+
+    if (running) {
+      this.fire.burn(gameHours);
+      this.survival.update(gameHours, {
+        heat: this.fire.heatAt(this.player.position),
+        daylight: env.daylight,
+        moving: moved > 0.001,
+        sleeping: this.sleeping,
+      });
+      if (this.sleeping) this.updateSleep(gameHours, env.daylight);
+      this.checkWarnings();
+      this.respawnItems();
+      if (this.survival.dead) this.die();
     }
 
     this.cam.update(dt, this.player.position);
@@ -119,16 +173,185 @@ export class Game {
     this.snow.update(this.player.position, env.daylight);
     this.fadeOccludingTrees(dt);
     this.updateMarker(dt);
+    this.updateHud(dt, env.daylight);
+
+    this.scene.render();
+  }
+
+  // ---------------------------------------------------------------- actions
+
+  private nearestItem(): Interactable | null {
+    let best: Interactable | null = null;
+    let bestD = Infinity;
+    for (const i of this.items) {
+      if (!i.available) continue;
+      const d = Math.hypot(i.position.x - this.player.position.x, i.position.z - this.player.position.z);
+      if (d <= i.reach && d < bestD) {
+        best = i;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  private interact(item: Interactable | null = this.nearestItem()) {
+    if (!item || this.sleeping || this.dead) return;
+    const inv = this.survival.inventory;
+    switch (item.kind) {
+      case "wood":
+        if (inv.wood >= MAX_WOOD) return this.hud.say("Je ne peux pas porter plus de bois.");
+        inv.wood++;
+        this.hide(item, 24);
+        break;
+      case "bush":
+        inv.berries += 3;
+        this.hide(item, 48, [item.meshes[0]]);
+        this.hud.say("Quelques cynorhodons gelés. Mieux que rien.");
+        break;
+      case "wreck":
+        inv.rations += 3;
+        item.available = false;
+        this.hud.say("Trois rations dans la soute. Il faudra les faire durer.", 5);
+        break;
+      case "fire": {
+        if (inv.wood <= 0) return this.hud.say("Il me faut du bois sec.");
+        const wasOut = this.fire.fuel <= 0;
+        if (!this.fire.addWood()) return this.hud.say("Le feu est bien nourri.");
+        inv.wood--;
+        if (wasOut) this.hud.say("Le feu repart.");
+        break;
+      }
+    }
+  }
+
+  /** Masque un objet ramassé ; il réapparaît après `hours` heures de jeu. */
+  private hide(item: Interactable, hours: number, meshes = item.meshes) {
+    item.available = false;
+    item.respawnAt = this.now + hours;
+    for (const m of meshes) m.setEnabled(false);
+  }
+
+  private respawnItems() {
+    for (const i of this.items) {
+      if (i.available || i.respawnAt > this.now || i.kind === "wreck") continue;
+      const d = Math.hypot(i.position.x - this.player.position.x, i.position.z - this.player.position.z);
+      if (d < 10) continue; // pas sous les yeux du joueur
+      i.available = true;
+      for (const m of i.meshes) m.setEnabled(true);
+    }
+  }
+
+  private eat() {
+    if (this.sleeping || this.dead) return;
+    const s = this.survival;
+    if (s.food >= 98) return this.hud.say("Henri n'a pas faim.");
+    const what = s.eat();
+    this.hud.say(what ? `Henri mange ${what}.` : "Il n'y a plus rien à manger.");
+  }
+
+  private trySleep() {
+    if (this.sleeping || this.dead) return;
+    if (this.fire.heatAt(this.player.position) <= 0)
+      return this.hud.say(this.fire.fuel > 0 ? "Pas question de dormir loin du feu." : "Dormir sans feu, c'est ne pas se réveiller.");
+    if (this.survival.energy > 85) return this.hud.say("Henri n'a pas sommeil.");
+    this.sleeping = true;
+    this.sleptHours = 0;
+    this.player.moveTarget = null;
+    this.pending = null;
+  }
+
+  private updateSleep(hours: number, daylight: number) {
+    this.sleptHours += hours;
+    const s = this.survival;
+    if (s.warmth < 15) return this.wake("Le froid réveille Henri. Le feu s'est éteint ?");
+    if (s.energy >= 99 && (daylight > 0.3 || this.sleptHours >= 9)) this.wake("Henri se réveille, engourdi.");
+  }
+
+  private wake(message: string) {
+    this.sleeping = false;
+    this.hud.say(message);
+  }
+
+  private die() {
+    this.dead = true;
+    this.sleeping = false;
+    this.hud.setDead(true);
+  }
+
+  private respawn() {
+    if (!this.dead) return;
+    this.dead = false;
+    this.survival.reset();
+    this.warned.clear();
+    this.fire.fuel = Math.max(this.fire.fuel, 40);
+    this.player.teleport(CAMP.x + 2.2, CAMP.z + 1.2);
+    this.hud.setDead(false);
+    this.hud.say("Henri reprend ses esprits près du feu.");
+  }
+
+  private checkWarnings() {
+    const s = this.survival;
+    for (const g of Object.keys(WARNINGS) as Gauge[]) {
+      if (s[g] < 25 && !this.warned.has(g)) {
+        this.warned.add(g);
+        if (!this.sleeping) this.hud.say(WARNINGS[g]);
+      } else if (s[g] > 35) this.warned.delete(g);
+    }
+  }
+
+  private checkPendingInteraction() {
+    const p = this.pending;
+    if (!p) return;
+    const d = Math.hypot(p.position.x - this.player.position.x, p.position.z - this.player.position.z);
+    if (d <= p.reach) {
+      this.player.moveTarget = null;
+      this.pending = null;
+      this.interact(p);
+    } else if (!this.player.moveTarget) {
+      this.pending = null; // bloqué en chemin
+    }
+  }
+
+  // ---------------------------------------------------------------- interface
+
+  private updateHud(dt: number, daylight: number) {
+    const s = this.survival;
+    this.hud.setGauges({ warmth: s.warmth, food: s.food, energy: s.energy, health: s.health });
+    this.hud.setInventory(s.inventory);
+    const nearFire = Math.hypot(this.player.position.x - CAMP.x, this.player.position.z - CAMP.z) < 8;
+    this.hud.setFireFuel(this.fire.fuel, nearFire && this.started);
+    this.hud.setSleeping(this.sleeping, this.dayNight.clock);
+    this.hud.setPrompt(this.started && !this.sleeping && !this.dead ? this.promptText() : null);
+    this.hud.update(dt);
 
     const clock = this.dayNight.clock;
     if (clock !== this.lastClock) {
       this.clockEl.textContent = clock;
       this.lastClock = clock;
     }
-    this.vignetteEl.style.opacity = String(0.35 + (1 - env.daylight) * 0.5);
-
-    this.scene.render();
+    this.vignetteEl.style.opacity = String(0.35 + (1 - daylight) * 0.5);
   }
+
+  private promptText(): string | null {
+    const item = this.nearestItem();
+    if (!item) return null;
+    const F = this.keyLabel("KeyF", "F");
+    const V = this.keyLabel("KeyV", "V");
+    switch (item.kind) {
+      case "wood":
+        return `${F} : ramasser du bois`;
+      case "bush":
+        return `${F} : cueillir des cynorhodons`;
+      case "wreck":
+        return `${F} : fouiller l'épave`;
+      case "fire":
+        return this.survival.inventory.wood > 0
+          ? `${F} : ajouter une bûche · ${V} : dormir`
+          : `Il faut du bois pour le feu · ${V} : dormir`;
+    }
+  }
+
+  // ---------------------------------------------------------------- entrées
 
   private keyboardDirection(): Vector3 {
     let x = 0;
@@ -142,21 +365,36 @@ export class Game {
     }
     if (x === 0 && y === 0) return Vector3.Zero();
     this.player.moveTarget = null;
+    this.pending = null;
     const f = this.cam.forwardXZ();
     const r = Vector3.Cross(Vector3.Up(), f);
     return f.scale(y).add(r.scale(x)).normalize();
   }
 
-  private setTargetFromPointer(px: number, py: number, showMarker: boolean) {
-    const pick = this.scene.pick(px, py, (m) => m === this.terrain.mesh);
-    if (pick?.hit && pick.pickedPoint) {
-      this.player.moveTarget = pick.pickedPoint.clone();
-      if (showMarker) {
-        this.marker.position.copyFrom(pick.pickedPoint).addInPlaceFromFloats(0, 0.05, 0);
-        this.marker.setEnabled(true);
-        this.markerLife = 1;
-      }
+  private onPointer(px: number, py: number, isPress: boolean) {
+    if (this.sleeping || this.dead) return;
+    const pick = this.scene.pick(px, py, (m) => {
+      if (m === this.terrain.mesh) return true;
+      const item = isPress ? this.meshToItem.get(m) : undefined;
+      return !!item && item.available;
+    });
+    if (!pick?.hit || !pick.pickedPoint) return;
+    const item = pick.pickedMesh ? this.meshToItem.get(pick.pickedMesh) : undefined;
+    if (item && item.available) {
+      this.pending = item;
+      this.player.moveTarget = item.position.clone();
+      this.showMarker(item.position);
+      return;
     }
+    if (isPress) this.pending = null;
+    this.player.moveTarget = pick.pickedPoint.clone();
+    if (isPress) this.showMarker(pick.pickedPoint);
+  }
+
+  private showMarker(p: Vector3) {
+    this.marker.position.copyFrom(p).addInPlaceFromFloats(0, 0.05, 0);
+    this.marker.setEnabled(true);
+    this.markerLife = 1;
   }
 
   private bindInput() {
@@ -164,10 +402,15 @@ export class Game {
       if (!this.started) return;
       this.keys.add(e.code);
       if (e.repeat) return;
-      if (e.code === "KeyQ") this.cam.rotate(-1);
-      if (e.code === "KeyE") this.cam.rotate(1);
-      if (e.code === "KeyN") this.dayNight.addHours(3);
-      if (e.code === "KeyT") this.fast = !this.fast;
+      switch (e.code) {
+        case "KeyQ": this.cam.rotate(-1); break;
+        case "KeyE": this.cam.rotate(1); break;
+        case "KeyF": this.interact(); break;
+        case "KeyR": this.eat(); break;
+        case "KeyV": this.trySleep(); break;
+        case "KeyN": this.dayNight.addHours(3); break;
+        case "KeyT": this.fast = !this.fast; break;
+      }
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => {
@@ -178,10 +421,10 @@ export class Game {
     this.canvas.addEventListener("pointerdown", (e) => {
       if (!this.started || e.button !== 0) return;
       this.pointerHeld = true;
-      this.setTargetFromPointer(e.offsetX, e.offsetY, true);
+      this.onPointer(e.offsetX, e.offsetY, true);
     });
     this.canvas.addEventListener("pointermove", (e) => {
-      if (this.pointerHeld) this.setTargetFromPointer(e.offsetX, e.offsetY, false);
+      if (this.pointerHeld && !this.pending) this.onPointer(e.offsetX, e.offsetY, false);
     });
     window.addEventListener("pointerup", () => (this.pointerHeld = false));
     this.canvas.addEventListener(
@@ -197,20 +440,21 @@ export class Game {
   /** Affiche les vraies touches du clavier de l'utilisateur (AZERTY ou QWERTY). */
   private async setupHint() {
     const hint = document.getElementById("hint")!;
-    let label = (code: string, fallback: string) => fallback;
     const kb = (navigator as unknown as { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard;
     if (kb?.getLayoutMap) {
       try {
         const map = await kb.getLayoutMap();
-        label = (code, fallback) => (map.get(code) ?? fallback).toUpperCase();
+        this.keyLabel = (code, fallback) => (map.get(code) ?? fallback).toUpperCase();
       } catch {
         /* on garde les libellés par défaut */
       }
     }
-    const move = kb ? ["KeyW", "KeyA", "KeyS", "KeyD"].map((c) => label(c, "")).join("") : "ZQSD / WASD";
+    const L = this.keyLabel;
+    const move = kb ? ["KeyW", "KeyA", "KeyS", "KeyD"].map((c) => L(c, "")).join("") : "";
     hint.textContent =
-      `${move || "ZQSD / WASD"} ou clic : marcher · ${label("KeyQ", "A")} / ${label("KeyE", "E")} : tourner la caméra · ` +
-      `molette : zoom · ${label("KeyN", "N")} : avancer de 3 h · ${label("KeyT", "T")} : temps accéléré`;
+      `${move || "ZQSD / WASD"} ou clic : marcher · ${L("KeyF", "F")} : agir · ${L("KeyR", "R")} : manger · ` +
+      `${L("KeyV", "V")} : dormir · ${L("KeyQ", "A")} / ${L("KeyE", "E")} : caméra · ` +
+      `${L("KeyN", "N")} : +3 h · ${L("KeyT", "T")} : temps rapide`;
   }
 
   private fadeOccludingTrees(dt: number) {
