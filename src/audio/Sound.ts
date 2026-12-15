@@ -1,0 +1,269 @@
+/**
+ * Sons générés en direct avec la Web Audio API : aucun fichier audio.
+ * Le navigateur n'autorise le son qu'après une action du joueur : appeler unlock() au premier clic.
+ */
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private reverb!: ConvolverNode;
+  private noise!: AudioBuffer;
+  private windGain!: GainNode;
+  private fireGain!: GainNode;
+  private crackleTimer = 0;
+  private fireLevel = 0;
+
+  get ready() {
+    return this.ctx !== null;
+  }
+
+  unlock() {
+    if (this.ctx) return;
+    const ctx = (this.ctx = new AudioContext());
+    this.master = ctx.createGain();
+    this.master.gain.value = 0.8;
+    this.master.connect(ctx.destination);
+
+    // Bruit blanc réutilisé par le vent, le feu et les grognements
+    const len = ctx.sampleRate * 2;
+    this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+    // Réverbération de montagne : réponse impulsionnelle de bruit qui décroît
+    this.reverb = ctx.createConvolver();
+    const irLen = ctx.sampleRate * 2.8;
+    const ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      for (let i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 3);
+    }
+    this.reverb.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.35;
+    this.reverb.connect(wet).connect(this.master);
+
+    this.startWind();
+    this.startFire();
+  }
+
+  private loopNoise(): AudioBufferSourceNode {
+    const src = this.ctx!.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    src.start();
+    return src;
+  }
+
+  private startWind() {
+    const ctx = this.ctx!;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 450;
+    filter.Q.value = 0.8;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.07;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 250;
+    lfo.connect(lfoGain).connect(filter.frequency);
+    lfo.start();
+    this.windGain = ctx.createGain();
+    this.windGain.gain.value = 0.05;
+    this.loopNoise().connect(filter).connect(this.windGain).connect(this.master);
+  }
+
+  private startFire() {
+    const ctx = this.ctx!;
+    const low = ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 180;
+    this.fireGain = ctx.createGain();
+    this.fireGain.gain.value = 0;
+    this.loopNoise().connect(low).connect(this.fireGain).connect(this.master);
+  }
+
+  /** À appeler à chaque image. fire : 0 à 1 selon la proximité et la force du feu. */
+  update(dt: number, fire: number, night: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.fireLevel = fire;
+    this.fireGain.gain.setTargetAtTime(fire * 0.35, t, 0.2);
+    this.windGain.gain.setTargetAtTime(0.04 + night * 0.04, t, 1);
+    this.crackleTimer -= dt;
+    if (fire > 0.05 && this.crackleTimer <= 0) {
+      this.crackle(fire);
+      this.crackleTimer = 0.03 + Math.random() * 0.15 / Math.max(0.2, fire);
+    }
+  }
+
+  private crackle(level: number) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 1500 + Math.random() * 2500;
+    const g = ctx.createGain();
+    const peak = level * (0.05 + Math.random() * 0.12);
+    g.gain.setValueAtTime(peak, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.01 + Math.random() * 0.03);
+    src.connect(hp).connect(g).connect(this.master);
+    src.start(t, Math.random() * 1.5, 0.05);
+  }
+
+  /** Branche une source spatialisée : pan de -1 (gauche) à 1 (droite). */
+  private out(pan: number, volume: number, reverb = 0.6): AudioNode {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    g.gain.value = volume;
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    g.connect(p);
+    p.connect(this.master);
+    const send = ctx.createGain();
+    send.gain.value = reverb;
+    p.connect(send).connect(this.reverb);
+    return g;
+  }
+
+  /** Hurlement de loup : montée, tenue avec vibrato, descente. */
+  howl(pan: number, volume: number, delay = 0, pitch = 1) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + delay;
+    const dur = 2.6 + Math.random() * 1.2;
+    const dest = this.out(pan, volume, 0.9);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(0.25, t + 0.45);
+    env.gain.setValueAtTime(0.25, t + dur - 0.9);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const bp = ctx.createBiquadFilter();
+    bp.type = "lowpass";
+    bp.frequency.value = 1600;
+    env.connect(bp).connect(dest);
+
+    const base = 360 * pitch;
+    const vib = ctx.createOscillator();
+    vib.frequency.value = 5 + Math.random();
+    const vibGain = ctx.createGain();
+    vibGain.gain.setValueAtTime(0, t);
+    vibGain.gain.linearRampToValueAtTime(9 * pitch, t + 1.2);
+    vib.connect(vibGain);
+
+    for (const [mult, type, level] of [[1, "sine", 1], [2, "triangle", 0.18]] as const) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      const f = o.frequency;
+      f.setValueAtTime(base * mult, t);
+      f.exponentialRampToValueAtTime(base * 1.65 * mult, t + 0.8);
+      f.setValueAtTime(base * 1.65 * mult, t + dur - 1.0);
+      f.exponentialRampToValueAtTime(base * 1.1 * mult, t + dur);
+      vibGain.connect(f);
+      const lg = ctx.createGain();
+      lg.gain.value = level;
+      o.connect(lg).connect(env);
+      o.start(t);
+      o.stop(t + dur + 0.1);
+    }
+    vib.start(t);
+    vib.stop(t + dur + 0.1);
+  }
+
+  /** Grondement sourd d'un loup qui approche. */
+  growl(pan: number, volume: number) {
+    this.rough(pan, volume, 1.3, 260, 24, 0.12);
+  }
+
+  /** Attaque : bref et violent. */
+  snarl(pan: number) {
+    this.rough(pan, 1, 0.5, 900, 38, 0.3);
+  }
+
+  private rough(pan: number, volume: number, dur: number, cutoff: number, rate: number, level: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const dest = this.out(pan, volume, 0.3);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(level, t + 0.08);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    // Modulation rapide de l'amplitude : le côté « râpeux »
+    const am = ctx.createGain();
+    am.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
+    lfo.type = "square";
+    lfo.frequency.value = rate;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 0.5;
+    lfo.connect(lfoG).connect(am.gain);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = cutoff;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const saw = ctx.createOscillator();
+    saw.type = "sawtooth";
+    saw.frequency.value = 75;
+    const sawG = ctx.createGain();
+    sawG.gain.value = 0.4;
+    src.connect(lp);
+    saw.connect(sawG).connect(lp);
+    lp.connect(am).connect(env).connect(dest);
+    src.start(t, Math.random());
+    src.stop(t + dur);
+    saw.start(t);
+    saw.stop(t + dur);
+    lfo.start(t);
+    lfo.stop(t + dur);
+  }
+
+  /** Tir de fusée : souffle qui monte puis éclatement. */
+  flare() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const dest = this.out(0, 1, 0.8);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 2;
+    bp.frequency.setValueAtTime(400, t);
+    bp.frequency.exponentialRampToValueAtTime(3000, t + 0.9);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.9);
+    g.gain.setValueAtTime(0.8, t + 0.95);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    src.connect(bp).connect(g).connect(dest);
+    src.start(t);
+    src.stop(t + 2);
+  }
+
+  /** Un loup blessé ou effrayé : glapissement court. */
+  yelp(pan: number, volume: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const dest = this.out(pan, volume, 0.5);
+    const o = ctx.createOscillator();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(900, t);
+    o.frequency.exponentialRampToValueAtTime(500, t + 0.25);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.2, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(g).connect(dest);
+    o.start(t);
+    o.stop(t + 0.35);
+  }
+
+  get fire() {
+    return this.fireLevel;
+  }
+}
