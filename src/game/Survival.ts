@@ -31,6 +31,7 @@ export interface Inventory {
   wood: number;
   rations: number;
   berries: number;
+  flares: number;
 }
 
 export const MAX_WOOD = 6;
@@ -50,7 +51,7 @@ export class Survival {
   food = 60;
   energy = 70;
   health = 100;
-  inventory: Inventory = { wood: 0, rations: 0, berries: 0 };
+  inventory: Inventory = { wood: 0, rations: 0, berries: 0, flares: 0 };
 
   get dead() {
     return this.health <= 0;
@@ -87,6 +88,11 @@ export class Survival {
     const f = kind === "rations" ? FOOD.ration : FOOD.berries;
     this.food = clamp(this.food + f.value, 0, 100);
     return f.label;
+  }
+
+  /** Morsure de loup. */
+  hurt(amount: number) {
+    this.health = clamp(this.health - amount, 0, 100);
   }
 
   reset() {

@@ -4,11 +4,13 @@ import {
   Color3,
   Mesh,
   MeshBuilder,
+  StandardMaterial as StdMat,
   Scene,
   ShadowGenerator,
   StandardMaterial,
   Vector3,
 } from "@babylonjs/core";
+import { Sound } from "../audio/Sound";
 import { Hud } from "../ui/Hud";
 import { Campfire } from "./Campfire";
 import { DayNight } from "./DayNight";
@@ -19,7 +21,9 @@ import { Player } from "./Player";
 import { Snow } from "./Snow";
 import { MAX_WOOD, Survival, type Gauge } from "./Survival";
 import { CAMP, Terrain } from "./terrain";
-import { radialTexture } from "./util";
+import { Flare, Torch, TORCH_RADIUS } from "./Tools";
+import { clamp, radialTexture } from "./util";
+import { BITE_DAMAGE, WolfPack, type PackEvents, type Wolf } from "./Wolves";
 import { buildWorld, type Collider, type Tree } from "./world";
 
 const MOVE_KEYS: Record<string, [number, number]> = {
@@ -66,6 +70,19 @@ export class Game {
   private sleeping = false;
   private sleptHours = 0;
   private dead = false;
+
+  readonly sound = new Sound();
+  private pack: WolfPack;
+  private torch: Torch;
+  private flare: Flare;
+  /** Numéro de la nuit où la meute est déjà apparue. */
+  private nightSpawned = -1;
+  private spawnAt = Infinity;
+  private nextHowlAt = Infinity;
+  /** Heure absolue jusqu'à laquelle les loups ont peur (fusée, réveil). */
+  private scaredUntil = 0;
+  private metWolves = false;
+  private bitten = false;
 
   private clockEl = document.getElementById("clock")!;
   private vignetteEl = document.getElementById("vignette")!;
@@ -115,6 +132,12 @@ export class Game {
     this.marker.isPickable = false;
     this.marker.setEnabled(false);
 
+    this.pack = new WolfPack(scene, this.terrain);
+    this.torch = new Torch(scene, this.player.root, particleTex);
+    this.flare = new Flare(scene, particleTex);
+    // Hémisphère, soleil, feu, torche et fusée peuvent éclairer en même temps.
+    for (const m of scene.materials) if (m instanceof StdMat) m.maxSimultaneousLights = 6;
+
     this.bindInput();
     this.setupHint();
     document.getElementById("death")!.addEventListener("click", () => this.respawn());
@@ -122,6 +145,7 @@ export class Game {
 
   start() {
     this.started = true;
+    this.sound.unlock();
     this.canvas.focus();
     this.hud.say("Le blizzard s'est calmé. Il faut garder ce feu en vie jusqu'au matin.", 6);
   }
@@ -156,8 +180,10 @@ export class Game {
 
     if (running) {
       this.fire.burn(gameHours);
+      this.updateWolves(dt, env.daylight);
+      if (this.torch.update(dt, gameHours, env.daylight)) this.hud.say("La torche s'éteint.");
       this.survival.update(gameHours, {
-        heat: this.fire.heatAt(this.player.position),
+        heat: Math.max(this.fire.heatAt(this.player.position), this.torch.lit ? 0.15 : 0),
         daylight: env.daylight,
         moving: moved > 0.001,
         sleeping: this.sleeping,
@@ -170,6 +196,9 @@ export class Game {
 
     this.cam.update(dt, this.player.position);
     this.fire.update(dt, env.daylight);
+    this.flare.update(dt);
+    const fireDist = Vector3.Distance(this.player.position, this.fire.position);
+    this.sound.update(dt, this.fire.strength * clamp(1 - fireDist / 12, 0, 1), 1 - env.daylight);
     this.snow.update(this.player.position, env.daylight);
     this.fadeOccludingTrees(dt);
     this.updateMarker(dt);
@@ -210,8 +239,9 @@ export class Game {
         break;
       case "wreck":
         inv.rations += 3;
+        inv.flares += 2;
         item.available = false;
-        this.hud.say("Trois rations dans la soute. Il faudra les faire durer.", 5);
+        this.hud.say("Trois rations et le pistolet lance-fusées, avec deux fusées.", 5);
         break;
       case "fire": {
         if (inv.wood <= 0) return this.hud.say("Il me faut du bois sec.");
@@ -284,6 +314,8 @@ export class Game {
     this.survival.reset();
     this.warned.clear();
     this.fire.fuel = Math.max(this.fire.fuel, 40);
+    this.scaredUntil = this.now + 1;
+    this.pack.scareAll();
     this.player.teleport(CAMP.x + 2.2, CAMP.z + 1.2);
     this.hud.setDead(false);
     this.hud.say("Henri reprend ses esprits près du feu.");
@@ -312,12 +344,143 @@ export class Game {
     }
   }
 
+  // ---------------------------------------------------------------- loups
+
+  /** Rayon que la lumière du feu interdit aux loups (0 si le feu est éteint). */
+  private get fireRadius() {
+    const s = this.fire.strength;
+    return s > 0 ? 3 + 5 * s : 0;
+  }
+
+  private updateWolves(dt: number, daylight: number) {
+    const now = this.now;
+    const nightId = this.dayNight.time >= 12 ? this.dayNight.day : this.dayNight.day - 1;
+    const dark = daylight < 0.25;
+
+    if (!dark) this.spawnAt = Infinity;
+    else if (this.nightSpawned !== nightId) {
+      if (this.spawnAt === Infinity) this.spawnAt = now + 0.5 + Math.random() * 1.5;
+      if (now >= this.spawnAt) this.spawnPack(nightId);
+    }
+
+    if (this.pack.active && dark && now >= this.nextHowlAt) {
+      const c = this.pack.center();
+      if (c) this.howlFrom(c, 1 + Math.floor(Math.random() * 2));
+      this.nextHowlAt = now + 1.5 + Math.random() * 2;
+    }
+    if (!this.pack.active) return;
+
+    const p = this.player.position;
+    const fireR = this.fireRadius;
+    const nearFire = fireR > 0 && Math.hypot(p.x - this.fire.position.x, p.z - this.fire.position.z) < fireR - 0.5;
+    const ctx = {
+      player: p,
+      playerSafe: this.torch.lit || nearFire,
+      fire: this.fire.position,
+      fireRadius: fireR,
+      torchRadius: this.torch.lit ? TORCH_RADIUS : 0,
+      scared: daylight > 0.4 || now < this.scaredUntil,
+      sleeping: this.sleeping,
+    };
+    const ev: PackEvents = {
+      onGrowl: (w) => {
+        const { pan, vol } = this.spatial(w.position);
+        this.sound.growl(pan, vol);
+      },
+      onBite: (w) => this.bite(w),
+      onYelp: (w) => {
+        const { pan, vol } = this.spatial(w.position);
+        this.sound.yelp(pan, vol * 0.6);
+      },
+    };
+    // Pendant le sommeil le temps file : les loups vivent plus vite eux aussi.
+    const steps = this.sleeping ? 6 : 1;
+    for (let i = 0; i < steps; i++) this.pack.update(dt, ctx, this.colliders, ev, 1 - daylight);
+  }
+
+  private spawnPack(nightId: number) {
+    this.nightSpawned = nightId;
+    this.spawnAt = Infinity;
+    const count = Math.min(4, 1 + nightId); // 2 loups la première nuit, jusqu'à 4
+    const c = this.pack.spawn(count, this.player.position, this.fire.position, this.fireRadius);
+    this.howlFrom(c, count);
+    this.nextHowlAt = this.now + 1.5 + Math.random() * 1.5;
+    if (!this.metWolves) {
+      this.metWolves = true;
+      this.hud.say("Des loups. Il ne faut pas s'éloigner du feu.", 5);
+    }
+  }
+
+  private bite(w: Wolf) {
+    this.survival.hurt(BITE_DAMAGE);
+    this.hud.hurt();
+    const { pan } = this.spatial(w.position);
+    this.sound.snarl(pan);
+    if (this.sleeping) {
+      this.sleeping = false;
+      this.hud.say("Un loup ! Henri se réveille en sursaut.");
+    } else if (!this.bitten) {
+      this.hud.say("Un loup m'a mordu ! Vite, près du feu.");
+    }
+    this.bitten = true;
+  }
+
+  /** Position sonore et visuelle d'une source par rapport à Henri et à la caméra. */
+  private spatial(pos: Vector3) {
+    const p = this.player.position;
+    const rx = pos.x - p.x;
+    const rz = pos.z - p.z;
+    const f = this.cam.forwardXZ();
+    const r = Vector3.Cross(Vector3.Up(), f);
+    const side = rx * r.x + rz * r.z;
+    const ahead = rx * f.x + rz * f.z;
+    const d = Math.hypot(rx, rz);
+    return {
+      pan: clamp(side / 14, -1, 1),
+      vol: clamp(1.2 - d / 30, 0.15, 1),
+      screenAngle: Math.atan2(-ahead, side),
+    };
+  }
+
+  private howlFrom(pos: Vector3, voices: number) {
+    const { pan, vol, screenAngle } = this.spatial(pos);
+    for (let i = 0; i < voices; i++) {
+      this.sound.howl(pan + (Math.random() - 0.5) * 0.3, vol, i * 0.7 + Math.random() * 0.3, 0.88 + Math.random() * 0.25);
+    }
+    this.hud.showHowl(screenAngle);
+  }
+
+  private lightTorch() {
+    if (this.sleeping || this.dead) return;
+    if (this.torch.lit) return this.hud.say("La torche brûle déjà.");
+    const d = Vector3.Distance(this.player.position, this.fire.position);
+    if (this.fire.strength <= 0 || d > 2.2) return this.hud.say("Il faut allumer la torche au feu.");
+    if (this.survival.inventory.wood <= 0) return this.hud.say("Il me faut une branche.");
+    this.survival.inventory.wood--;
+    this.torch.ignite();
+    this.hud.say("Henri allume une torche.");
+  }
+
+  private fireFlare() {
+    if (this.sleeping || this.dead || this.flare.active) return;
+    const inv = this.survival.inventory;
+    if (inv.flares <= 0) return this.hud.say("Plus de fusées.");
+    inv.flares--;
+    this.flare.fire(this.player.position);
+    this.sound.flare();
+    this.scaredUntil = this.now + 2;
+    if (this.pack.active) {
+      this.pack.scareAll();
+      this.hud.say("La fusée embrase la nuit. Les loups détalent.");
+    } else this.hud.say("La fusée embrase la nuit.");
+  }
+
   // ---------------------------------------------------------------- interface
 
   private updateHud(dt: number, daylight: number) {
     const s = this.survival;
     this.hud.setGauges({ warmth: s.warmth, food: s.food, energy: s.energy, health: s.health });
-    this.hud.setInventory(s.inventory);
+    this.hud.setInventory(s.inventory, this.torch.hoursLeft * 60);
     const nearFire = Math.hypot(this.player.position.x - CAMP.x, this.player.position.z - CAMP.z) < 8;
     this.hud.setFireFuel(this.fire.fuel, nearFire && this.started);
     this.hud.setSleeping(this.sleeping, this.dayNight.clock);
@@ -346,7 +509,7 @@ export class Game {
         return `${F} : fouiller l'épave`;
       case "fire":
         return this.survival.inventory.wood > 0
-          ? `${F} : ajouter une bûche · ${V} : dormir`
+          ? `${F} : ajouter une bûche · ${this.keyLabel("KeyG", "G")} : torche · ${V} : dormir`
           : `Il faut du bois pour le feu · ${V} : dormir`;
     }
   }
@@ -408,6 +571,8 @@ export class Game {
         case "KeyF": this.interact(); break;
         case "KeyR": this.eat(); break;
         case "KeyV": this.trySleep(); break;
+        case "KeyG": this.lightTorch(); break;
+        case "KeyX": this.fireFlare(); break;
         case "KeyN": this.dayNight.addHours(3); break;
         case "KeyT": this.fast = !this.fast; break;
       }
@@ -453,7 +618,8 @@ export class Game {
     const move = kb ? ["KeyW", "KeyA", "KeyS", "KeyD"].map((c) => L(c, "")).join("") : "";
     hint.textContent =
       `${move || "ZQSD / WASD"} ou clic : marcher · ${L("KeyF", "F")} : agir · ${L("KeyR", "R")} : manger · ` +
-      `${L("KeyV", "V")} : dormir · ${L("KeyQ", "A")} / ${L("KeyE", "E")} : caméra · ` +
+      `${L("KeyV", "V")} : dormir · ${L("KeyG", "G")} : torche · ${L("KeyX", "X")} : fusée · ` +
+      `${L("KeyQ", "A")} / ${L("KeyE", "E")} : caméra · ` +
       `${L("KeyN", "N")} : +3 h · ${L("KeyT", "T")} : temps rapide`;
   }
 

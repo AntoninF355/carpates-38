@@ -60,7 +60,7 @@ export class DayNight {
     this.sun.intensity = 1.25 * smoothstep(-0.02, 0.2, sinE);
     this.sun.diffuse = Color3.Lerp(SUN_LOW, SUN_HIGH, smoothstep(0, 0.4, sinE));
 
-    this.hemi.intensity = lerp(0.16, 0.7, this.daylight);
+    this.hemi.intensity = lerp(0.24, 0.7, this.daylight);
     this.hemi.diffuse = Color3.Lerp(HEMI_NIGHT, HEMI_DAY, this.daylight);
     this.hemi.groundColor = Color3.Lerp(GROUND_NIGHT, GROUND_DAY, this.daylight);
 
