@@ -30,7 +30,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
 #gauges, #inventory, #fire-fuel, #message, #prompt, #sleep, #death {
   font-family: Georgia, "Times New Roman", serif; color: #f4efe4; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
-#gauges { position: fixed; left: 22px; bottom: 46px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; }
+#gauges { position: fixed; right: 22px; top: 18px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; }
 .gauge { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .gauge .label { width: 96px; }
 .gauge .bar { width: 150px; height: 7px; background: rgba(10, 14, 24, 0.55); border: 1px solid rgba(244, 239, 228, 0.35); }
