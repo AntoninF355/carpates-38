@@ -21,3 +21,37 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
 #title .sub { opacity: 0.6; letter-spacing: 0.3em; text-transform: uppercase; font-size: 13px; }
 #title .start { margin-top: 48px; animation: pulse 2.4s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+/* Survie */
+#frost {
+  position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.5s;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(200, 225, 245, 0.55) 85%, rgba(235, 245, 255, 0.85) 100%);
+}
+#gauges, #inventory, #fire-fuel, #message, #prompt, #sleep, #death {
+  font-family: Georgia, "Times New Roman", serif; color: #f4efe4; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+#gauges { position: fixed; left: 22px; bottom: 46px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; }
+.gauge { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.gauge .label { width: 96px; }
+.gauge .bar { width: 150px; height: 7px; background: rgba(10, 14, 24, 0.55); border: 1px solid rgba(244, 239, 228, 0.35); }
+.gauge .fill { display: block; height: 100%; transition: width 0.3s; }
+.gauge.low .label { color: #ffb3a0; animation: pulse 1.2s ease-in-out infinite; }
+#inventory { position: fixed; right: 22px; bottom: 46px; font-size: 14px; pointer-events: none; }
+#fire-fuel { position: fixed; right: 22px; bottom: 70px; font-size: 14px; pointer-events: none; display: none; }
+#message {
+  position: fixed; top: 64px; left: 0; right: 0; text-align: center; font-size: 18px; font-style: italic;
+  opacity: 0; transition: opacity 0.6s; pointer-events: none;
+}
+#message.visible { opacity: 1; }
+#prompt {
+  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; pointer-events: none;
+  padding: 6px 14px; background: rgba(10, 14, 24, 0.6); border: 1px solid rgba(244, 239, 228, 0.3); font-size: 15px;
+}
+#sleep, #death {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  background: rgba(3, 5, 10, 0.92); opacity: 0; pointer-events: none; transition: opacity 1.2s;
+}
+#sleep.visible, #death.visible { opacity: 1; }
+#death.visible { pointer-events: auto; cursor: pointer; }
+#sleep p { font-size: 22px; letter-spacing: 0.08em; }
+#death h2 { font-weight: normal; font-size: 34px; letter-spacing: 0.06em; }

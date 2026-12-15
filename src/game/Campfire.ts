@@ -1,4 +1,5 @@
 import {
+  AbstractMesh,
   Color3,
   Color4,
   MeshBuilder,
@@ -18,8 +19,16 @@ export class Campfire {
   readonly light: PointLight;
   readonly shadow: ShadowGenerator;
   readonly position: Vector3;
+  /** Maillages cliquables du feu. */
+  readonly meshes: AbstractMesh[];
+  /** Combustible, de 0 (éteint) à 100. */
+  fuel = 60;
   private t = 0;
-  private base = 1.9;
+  private base = 2.4;
+  private flames: ParticleSystem;
+  private sparks: ParticleSystem;
+  private emberMat: StandardMaterial;
+  private burning = true;
 
   constructor(scene: Scene, terrain: Terrain, x: number, z: number, tex: Texture) {
     const y = terrain.heightAt(x, z);
@@ -52,7 +61,9 @@ export class Campfire {
     emberMat.emissiveColor = new Color3(1, 0.35, 0.05);
     emberMat.disableLighting = true;
     embers.material = emberMat;
+    this.emberMat = emberMat;
     embers.isPickable = false;
+    this.meshes = [ring, embers];
 
     this.light = new PointLight("fireLight", new Vector3(x, y + 0.9, z), scene);
     this.light.diffuse = new Color3(1, 0.58, 0.28);
@@ -86,6 +97,7 @@ export class Campfire {
     flames.minEmitPower = 0.3;
     flames.maxEmitPower = 0.8;
     flames.start();
+    this.flames = flames;
 
     const sparks = new ParticleSystem("sparks", 80, scene);
     sparks.particleTexture = tex;
@@ -103,14 +115,65 @@ export class Campfire {
     sparks.direction1 = new Vector3(-0.4, 1.5, -0.4);
     sparks.direction2 = new Vector3(0.4, 2.5, 0.4);
     sparks.start();
+    this.sparks = sparks;
+  }
+
+  /** Intensité du feu : 0 éteint, de 0.35 (braises) à 1 (bien nourri). */
+  get strength() {
+    return this.fuel > 0 ? 0.35 + 0.65 * (this.fuel / 100) : 0;
+  }
+
+  /** Rayon dans lequel le feu réchauffe. */
+  get heatRadius() {
+    return 4.5 * (0.6 + 0.4 * this.strength);
+  }
+
+  /** Chaleur reçue à une position : 0 loin du feu, jusqu'à 1 collé à un feu plein. */
+  heatAt(p: Vector3): number {
+    const s = this.strength;
+    if (s <= 0) return 0;
+    const d = Math.hypot(p.x - this.position.x, p.z - this.position.z);
+    const r = this.heatRadius;
+    if (d >= r) return 0;
+    return s * Math.min(1, (r - d) / (r * 0.6));
+  }
+
+  /** Ajoute une bûche. Renvoie false si le feu est déjà plein. */
+  addWood(amount = 25): boolean {
+    if (this.fuel >= 95) return false;
+    this.fuel = Math.min(100, this.fuel + amount);
+    return true;
+  }
+
+  /** Le feu consomme son combustible : un feu plein dure 8 heures de jeu. */
+  burn(hours: number) {
+    this.fuel = Math.max(0, this.fuel - 12.5 * hours);
   }
 
   /** daylight : 1 en plein jour, 0 la nuit. Le feu se voit à peine en plein jour. */
   update(dt: number, daylight: number) {
     this.t += dt;
     const t = this.t;
+    const s = this.strength;
+    const lit = s > 0;
+    if (lit !== this.burning) {
+      this.burning = lit;
+      if (lit) {
+        this.flames.start();
+        this.sparks.start();
+      } else {
+        this.flames.stop();
+        this.sparks.stop();
+      }
+    }
+    this.flames.emitRate = 40 + 120 * s;
+    this.flames.maxSize = 0.3 + 0.35 * s;
+    this.sparks.emitRate = 12 * s;
+    this.emberMat.emissiveColor.set(0.15 + 0.85 * s, 0.05 + 0.3 * s, 0.02 + 0.03 * s);
+    this.light.range = 8 + 9 * s;
+
     const n = 0.6 * Math.sin(t * 9.1) + 0.3 * Math.sin(t * 23.7 + 1.2) + 0.2 * Math.sin(t * 4.3);
-    this.light.intensity = this.base * (1 - 0.8 * daylight) * (1 + 0.12 * n) + (Math.random() - 0.5) * 0.08;
+    this.light.intensity = lit ? this.base * s * (1 - 0.8 * daylight) * (1 + 0.12 * n) + (Math.random() - 0.5) * 0.08 * s : 0;
     this.light.position.x = this.position.x + 0.05 * Math.sin(t * 7.3);
     this.light.position.z = this.position.z + 0.05 * Math.cos(t * 6.1);
   }

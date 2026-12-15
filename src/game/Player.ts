@@ -69,7 +69,7 @@ export class Player {
   }
 
   /** Avance le joueur ; renvoie la distance parcourue. */
-  update(dt: number, inputDir: Vector3, colliders: Collider[]): number {
+  update(dt: number, inputDir: Vector3, colliders: Collider[], speedFactor = 1): number {
     let dir = inputDir;
     if (dir.lengthSquared() === 0 && this.moveTarget) {
       const d = this.moveTarget.subtract(this.position);
@@ -81,8 +81,8 @@ export class Player {
     const moving = dir.lengthSquared() > 0;
     const before = this.position.clone();
     if (moving) {
-      this.position.x += dir.x * SPEED * dt;
-      this.position.z += dir.z * SPEED * dt;
+      this.position.x += dir.x * SPEED * speedFactor * dt;
+      this.position.z += dir.z * SPEED * speedFactor * dt;
       this.resolveCollisions(colliders);
       const want = Math.atan2(dir.x, dir.z);
       let diff = want - this.facing;
@@ -104,6 +104,13 @@ export class Player {
     const moved = Math.hypot(this.position.x - before.x, this.position.z - before.z);
     if (moving && moved < SPEED * dt * 0.05) this.moveTarget = null; // bloqué contre un obstacle
     return moved;
+  }
+
+  /** Place Henri à un endroit précis (réapparition). */
+  teleport(x: number, z: number) {
+    this.position.set(x, this.terrain.heightAt(x, z), z);
+    this.moveTarget = null;
+    this.root.position.copyFrom(this.position);
   }
 
   private resolveCollisions(colliders: Collider[]) {
