@@ -1,12 +1,24 @@
 import { AbstractMesh, Color3, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
 import { Terrain, WALK_RADIUS } from "./terrain";
-import { lowPoly, mergeParts } from "./util";
+import { clamp, lowPoly, mergeParts } from "./util";
 import type { Collider } from "./world";
 
 const PROWL_SPEED = 3.4;
 const CHARGE_SPEED = 5.8; // plus rapide qu'Henri (3.2) : on ne fuit pas un loup, on se protège
 const FLEE_SPEED = 7;
 const BITE_RANGE = 1.2;
+/** Distance qu'un loup garde avec Henri quand il rôde : le temps de réagir à une charge. */
+const PROWL_DISTANCE = 7;
+/** Répit laissé à Henri entre deux attaques, en secondes. */
+const ATTACK_PAUSE = 3;
+/** De combien la ronde se resserre quand le feu de camp se meurt. */
+const LOW_FIRE_APPROACH = 2.5;
+/** Place qu'occupe un loup pour les autres : un corps mesure 2 unités, museau compris. */
+const WOLF_RADIUS = 1.85;
+/** Les loups en fuite ne vont pas plus loin : au-delà, le relief s'arrête. */
+const FLEE_LIMIT = 60;
+/** Une meute n'apparaît jamais plus près d'Henri. */
+const MIN_SPAWN_DISTANCE = 20;
 export const BITE_DAMAGE = 12;
 
 type State = "prowl" | "charge" | "retreat" | "flee";
@@ -60,6 +72,12 @@ function makeWolfBody(scene: Scene): Mesh {
   return body;
 }
 
+/** 0 : feu bien nourri, ou Henri loin du camp. 1 : Henri près de braises ou d'un feu éteint. */
+function lowFire(ctx: PackContext) {
+  if (Math.hypot(ctx.player.x - ctx.fire.x, ctx.player.z - ctx.fire.z) > 8) return 0;
+  return clamp((8 - ctx.fireRadius) / 3.25, 0, 1); // la lumière porte de 4,75 (braises) à 8 (feu plein)
+}
+
 export class Wolf {
   readonly root: TransformNode;
   readonly position: Vector3;
@@ -73,6 +91,9 @@ export class Wolf {
   /** Contournement d'obstacle : -1 / 1 = côté choisi, 0 = aucun. */
   private sidestep = 0;
   private sidestepTimer = 0;
+  /** Vitesse actuelle, lissée pour éviter les à-coups. */
+  private speed = 0;
+  private startled = false;
   private visual: TransformNode;
 
   constructor(
@@ -107,18 +128,26 @@ export class Wolf {
     return this.visual.getChildMeshes();
   }
 
+  /** Le loup fuira, avec un jappement, à la prochaine image. */
   scare() {
-    if (this.state !== "flee") this.state = "flee";
+    this.startled = true;
+  }
+
+  /** Reprend sa ronde là où il se trouve, sans traverser le cercle. */
+  private startProwl(player: Vector3, timer: number) {
+    this.state = "prowl";
+    this.timer = timer;
+    this.orbitAngle = Math.atan2(this.position.z - player.z, this.position.x - player.x);
   }
 
   /** Renvoie true quand le loup est assez loin pour disparaître. */
-  update(dt: number, ctx: PackContext, colliders: Collider[], canCharge: () => boolean, ev: PackEvents): boolean {
+  update(dt: number, ctx: PackContext, colliders: Collider[], others: Collider[], canCharge: () => boolean, ev: PackEvents): boolean {
     const p = this.position;
     const toPlayer = ctx.player.subtract(p);
     toPlayer.y = 0;
     const dist = toPlayer.length();
 
-    if (ctx.scared && this.state !== "flee") {
+    if ((ctx.scared || this.startled) && this.state !== "flee") {
       this.state = "flee";
       ev.onYelp(this);
     }
@@ -128,7 +157,12 @@ export class Wolf {
     switch (this.state) {
       case "flee": {
         const away = dist > 0.01 ? toPlayer.scale(-1 / dist) : new Vector3(1, 0, 0);
-        target = p.add(away.scale(5));
+        const r = Math.hypot(p.x, p.z);
+        if (r > FLEE_LIMIT - 2) {
+          // Au bord du monde, il file le long de la crête au lieu de buter contre la limite.
+          const along = new Vector3(-p.z / r, 0, p.x / r);
+          target = p.add(along.scale(Vector3.Dot(along, away) >= 0 ? 5 : -5));
+        } else target = p.add(away.scale(5));
         speed = FLEE_SPEED;
         if (dist > 32) return true;
         break;
@@ -139,15 +173,13 @@ export class Wolf {
         target = p.add(away.scale(4));
         speed = CHARGE_SPEED * 0.8;
         if (this.timer <= 0 || dist > 9) {
-          this.state = "prowl";
-          this.timer = 6 + Math.random() * 8;
+          this.startProwl(ctx.player, 6 + Math.random() * 8);
         }
         break;
       }
       case "charge": {
         if (ctx.playerSafe) {
-          this.state = "prowl";
-          this.timer = 4 + Math.random() * 6;
+          this.startProwl(ctx.player, 4 + Math.random() * 6);
           ev.onYelp(this);
           break;
         }
@@ -172,7 +204,7 @@ export class Wolf {
           }
         }
         this.orbitAngle += (this.orbitDir * dt * PROWL_SPEED * 0.6) / this.orbitRadius;
-        const r = Math.max(this.orbitRadius, ctx.torchRadius + 2);
+        const r = Math.max(this.orbitRadius - LOW_FIRE_APPROACH * lowFire(ctx), ctx.torchRadius + 2);
         target = new Vector3(
           ctx.player.x + Math.cos(this.orbitAngle) * r,
           0,
@@ -182,10 +214,23 @@ export class Wolf {
       }
     }
 
-    // Les loups n'entrent jamais dans la lumière du feu ni dans celle de la torche.
+    // Zones interdites : autour d'Henri (torche, distance de ronde) et, plus forte encore, la lumière du feu.
+    const zones: Collider[] = [];
+    const aroundPlayer = this.state === "prowl" ? PROWL_DISTANCE : ctx.torchRadius;
+    if (aroundPlayer > 0) zones.push({ x: ctx.player.x, z: ctx.player.z, r: aroundPlayer });
+    if (ctx.fireRadius > 0) zones.push({ x: ctx.fire.x, z: ctx.fire.z, r: ctx.fireRadius });
+    // Un loup qui charge ou qui quitte une zone interdite passe : ce sont les autres qui s'écartent.
+    let pushesThrough = this.state === "charge";
     if (target && this.state !== "charge") {
-      target = this.keepOut(target, ctx.fire, ctx.fireRadius + 1);
-      target = this.keepOut(target, ctx.player, ctx.torchRadius > 0 ? ctx.torchRadius + 1 : 0);
+      for (const z of zones) target = this.keepOut(target, z);
+      for (const z of zones) {
+        if (Math.hypot(p.x - z.x, p.z - z.z) > z.r - 0.05) continue;
+        // Surpris dans la zone : il en sort en courant, puis reprend sa ronde de ce côté-là sans demi-tour.
+        target = this.keepOut(p, z);
+        speed = FLEE_SPEED;
+        pushesThrough = true;
+        this.orbitAngle = Math.atan2(p.z - ctx.player.z, p.x - ctx.player.x);
+      }
     }
 
     let moving = false;
@@ -193,11 +238,12 @@ export class Wolf {
       const d = target.subtract(p);
       d.y = 0;
       const len = d.length();
-      if (len > 0.2) {
+      if (len > 0.05) {
         moving = true;
-        const step = Math.min(len, speed * dt);
-        let dx = d.x / len;
-        let dz = d.z / len;
+        // Ralentit en approchant du but, au lieu de s'arrêter et repartir sans cesse.
+        this.speed += (speed * Math.min(1, len / 0.8) - this.speed) * Math.min(1, dt * 8);
+        const step = Math.min(len, this.speed * dt);
+        let [dx, dz] = this.steer(target, d.x / len, d.z / len, zones);
         if (this.sidestep !== 0) {
           // Tourne de 70° pour longer l'obstacle
           const a = 1.2 * this.sidestep;
@@ -211,6 +257,7 @@ export class Wolf {
         const bz = p.z;
         p.x += dx * step;
         p.z += dz * step;
+        if (!pushesThrough) this.pushOut(others);
         this.pushOut(colliders);
         this.stayOutOfLight(bx, bz, ctx.fire, ctx.fireRadius, FLEE_SPEED * dt);
         const progress = Math.hypot(p.x - bx, p.z - bz);
@@ -224,23 +271,49 @@ export class Wolf {
         this.heading += diff * Math.min(1, dt * 8);
       }
     }
-    if (!moving) this.pushOut(colliders);
+    if (!moving) {
+      this.speed = 0;
+      this.pushOut(others);
+      this.pushOut(colliders);
+    }
     p.y = this.terrain.heightAt(p.x, p.z);
 
-    this.bob += dt * (moving ? speed * 2.4 : 1);
+    this.bob += dt * (moving ? this.speed * 2.4 : 1);
     this.visual.position.y = moving ? Math.abs(Math.sin(this.bob)) * 0.06 : 0;
     this.sync();
     return false;
   }
 
-  private keepOut(t: Vector3, center: Vector3, radius: number): Vector3 {
-    if (radius <= 0) return t;
-    const dx = t.x - center.x;
-    const dz = t.z - center.z;
+  /** Ramène un point juste à l'extérieur d'une zone interdite. */
+  private keepOut(t: Vector3, zone: Collider): Vector3 {
+    const dx = t.x - zone.x;
+    const dz = t.z - zone.z;
     const d = Math.hypot(dx, dz);
+    const radius = zone.r + 1;
     if (d >= radius) return t;
-    const k = d > 0.01 ? radius / d : 0;
-    return d > 0.01 ? new Vector3(center.x + dx * k, 0, center.z + dz * k) : new Vector3(center.x + radius, 0, center.z);
+    return d > 0.01
+      ? new Vector3(zone.x + (dx / d) * radius, 0, zone.z + (dz / d) * radius)
+      : new Vector3(zone.x + radius, 0, zone.z);
+  }
+
+  /** Direction à suivre pour contourner une zone interdite placée sur le trajet. */
+  private steer(target: Vector3, dx: number, dz: number, zones: Collider[]): [number, number] {
+    const p = this.position;
+    for (const { x, z, r } of zones) {
+      const cx = x - p.x;
+      const cz = z - p.z;
+      const d = Math.hypot(cx, cz);
+      const along = cx * dx + cz * dz;
+      const side = cx * dz - cz * dx;
+      const beyond = (target.x - x) * dx + (target.z - z) * dz > 0;
+      if (along <= 0 || !beyond || Math.abs(side) >= r || d < r - 0.1) continue;
+      // Tangente au cercle, du côté le plus court
+      const a = Math.asin(Math.min(1, r / d)) * (side >= 0 ? -1 : 1);
+      const c = Math.cos(a) / d;
+      const s = Math.sin(a) / d;
+      [dx, dz] = [cx * c + cz * s, cz * c - cx * s];
+    }
+    return [dx, dz];
   }
 
   /** Le trajet non plus ne traverse pas la lumière : le loup en longe le bord. */
@@ -270,7 +343,7 @@ export class Wolf {
       }
     }
     // Les loups peuvent rôder un peu au-delà de la zone praticable, sauf quand ils fuient.
-    const limit = this.state === "flee" ? 60 : WALK_RADIUS + 6;
+    const limit = this.state === "flee" ? FLEE_LIMIT : WALK_RADIUS + 6;
     const r = Math.hypot(p.x, p.z);
     if (r > limit) {
       p.x *= limit / r;
@@ -291,6 +364,8 @@ export class Wolf {
 /** Meute : apparaît la nuit, rôde, attaque quand Henri n'est pas protégé, fuit au lever du jour. */
 export class WolfPack {
   wolves: Wolf[] = [];
+  /** Temps restant avant que la meute puisse attaquer de nouveau. */
+  private pause = 0;
   private template: Mesh;
   private eyesTemplate: Mesh;
   private eyeMat: StandardMaterial;
@@ -315,12 +390,10 @@ export class WolfPack {
     return this.wolves.length > 0;
   }
 
-  /** Centre de la meute, pour orienter les hurlements. */
-  center(): Vector3 | null {
-    if (!this.wolves.length) return null;
-    const c = Vector3.Zero();
-    for (const w of this.wolves) c.addInPlace(w.position);
-    return c.scale(1 / this.wolves.length);
+  /** Un loup de la meute au hasard, pour hurler depuis sa vraie position. Ceux qui fuient se taisent. */
+  howler(): Wolf | null {
+    const calm = this.wolves.filter((w) => w.state !== "flee");
+    return calm[Math.floor(Math.random() * calm.length)] ?? null;
   }
 
   spawn(count: number, player: Vector3, fire: Vector3, fireRadius: number): Vector3 {
@@ -335,7 +408,8 @@ export class WolfPack {
         cx *= (WALK_RADIUS + 5) / r;
         cz *= (WALK_RADIUS + 5) / r;
       }
-      if (Math.hypot(cx - fire.x, cz - fire.z) > fireRadius + 4) break;
+      const farFromFire = Math.hypot(cx - fire.x, cz - fire.z) > fireRadius + 4;
+      if (farFromFire && Math.hypot(cx - player.x, cz - player.z) > MIN_SPAWN_DISTANCE) break;
       angle += 0.7;
     }
     for (let i = 0; i < count; i++) {
@@ -347,13 +421,20 @@ export class WolfPack {
   }
 
   update(dt: number, ctx: PackContext, colliders: Collider[], ev: PackEvents, darkness: number) {
-    // Un seul loup charge à la fois : les autres attendent leur tour.
-    const canCharge = () => !this.wolves.some((w) => w.state === "charge");
+    // Un seul loup charge à la fois, et la meute souffle entre deux attaques.
+    const charging = () => this.wolves.some((w) => w.state === "charge");
+    const wasCharging = charging();
+    const canCharge = () => this.pause <= 0 && !wasCharging && !charging();
+    this.pause -= dt;
     this.wolves = this.wolves.filter((w) => {
-      const gone = w.update(dt, ctx, colliders, canCharge, ev);
+      const others = this.wolves
+        .filter((o) => o !== w)
+        .map((o) => ({ x: o.position.x, z: o.position.z, r: WOLF_RADIUS }));
+      const gone = w.update(dt, ctx, colliders, others, canCharge, ev);
       if (gone) w.dispose();
       return !gone;
     });
+    if (wasCharging && !charging()) this.pause = ATTACK_PAUSE;
     // Les yeux brillent dans le noir, presque invisibles en plein jour.
     const k = 0.25 + 0.75 * darkness;
     this.eyeMat.emissiveColor.set(k, 0.85 * k, 0.3 * k);
