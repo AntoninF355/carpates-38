@@ -17,7 +17,7 @@ test.describe("3. Entretenir le feu", () => {
 
   test("le feu s'éteint faute de bois, puis repart", async ({ game }) => {
     await game.teleport(1.4, 0.6);
-    await game.hours(5.2);
+    await game.hours(6.2);
     expect((await game.state()).fire).toMatchObject({ fuel: 0, strength: 0, heat: 0, safeRadius: 0 });
     await expect(game.page.locator("#fire-fuel")).toHaveText("Feu éteint");
     await game.setInventory({ wood: 1 });

@@ -15,7 +15,7 @@ export const RATES = {
   hunger: 4,
   tiredAwake: 4,
   tiredWalking: 6,
-  sleepRest: 14,
+  sleepRest: 9,
   /** Dégâts sur la santé quand une jauge est vide. */
   freezeDamage: 15,
   starveDamage: 8,
@@ -48,7 +48,7 @@ export type Gauge = "warmth" | "food" | "energy" | "health";
 
 export class Survival {
   warmth = 70;
-  food = 60;
+  food = 80;
   energy = 70;
   health = 100;
   inventory: Inventory = { wood: 0, rations: 0, berries: 0, flares: 0 };
