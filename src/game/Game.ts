@@ -288,9 +288,9 @@ export class Game {
 
   private trySleep() {
     if (this.sleeping || this.dead) return;
+    if (this.fire.dying && this.fire.heatAt(this.player.position) > 0) return this.hud.say("Le feu est trop faible pour dormir.");
     if (this.fire.heatAt(this.player.position) <= 0)
       return this.hud.say(this.fire.fuel > 0 ? "Pas question de dormir loin du feu." : "Dormir sans feu, c'est ne pas se réveiller.");
-    if (this.fire.dying) return this.hud.say("Le feu est trop faible pour dormir.");
     if (this.survival.energy > 85) return this.hud.say("Henri n'a pas sommeil.");
     this.sleeping = true;
     this.sleptHours = 0;
