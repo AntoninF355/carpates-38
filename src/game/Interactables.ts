@@ -102,9 +102,9 @@ export function buildInteractables(
     items.push({ kind: "wood", position: m.position.clone(), reach: 1.3, meshes: [m], available: true, respawnAt: 0 });
   }
 
-  // Églantiers
+  // Églantiers : rares, ils couvrent à peine la faim si on les visite presque tous
   let bushes = 0;
-  for (let attempt = 0; attempt < 1500 && bushes < 9; attempt++) {
+  for (let attempt = 0; attempt < 1500 && bushes < 5; attempt++) {
     const x = (rng() * 2 - 1) * 34;
     const z = (rng() * 2 - 1) * 34;
     if (Math.hypot(x - CAMP.x, z - CAMP.z) < 8 || blocked(x, z, 1.2)) continue;

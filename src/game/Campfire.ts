@@ -123,6 +123,11 @@ export class Campfire {
     return this.fuel > 0 ? 0.35 + 0.65 * (this.fuel / 100) : 0;
   }
 
+  /** Le feu est près de s'éteindre : trop faible pour dormir à côté. */
+  get dying() {
+    return this.fuel <= 8;
+  }
+
   /** Rayon dans lequel le feu réchauffe. */
   get heatRadius() {
     return 4.5 * (0.6 + 0.4 * this.strength);
@@ -145,9 +150,9 @@ export class Campfire {
     return true;
   }
 
-  /** Le feu consomme son combustible : un feu plein dure 8 heures de jeu. */
+  /** Le feu consomme son combustible : un feu plein dure 10 heures, soit toute une nuit de sommeil. */
   burn(hours: number) {
-    this.fuel = Math.max(0, this.fuel - 12.5 * hours);
+    this.fuel = Math.max(0, this.fuel - 10 * hours);
   }
 
   /** daylight : 1 en plein jour, 0 la nuit. Le feu se voit à peine en plein jour. */

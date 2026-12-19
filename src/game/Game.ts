@@ -311,6 +311,7 @@ export class Game {
 
   private trySleep() {
     if (this.sleeping || this.dead) return;
+    if (this.fire.dying && this.fire.heatAt(this.player.position) > 0) return this.hud.say("Le feu est trop faible pour dormir.");
     if (this.fire.heatAt(this.player.position) <= 0)
       return this.hud.reply(this.fire.fuel > 0 ? "Pas question de dormir loin du feu." : "Dormir sans feu, c'est ne pas se réveiller.");
     if (this.survival.energy > 85) return this.hud.reply("Henri n'a pas sommeil.");
@@ -323,6 +324,7 @@ export class Game {
   private updateSleep(hours: number, daylight: number) {
     this.sleptHours += hours;
     const s = this.survival;
+    if (this.fire.dying) return this.wake("Le froid réveille Henri : le feu va s'éteindre.");
     if (s.warmth < 15) return this.wake("Le froid réveille Henri. Le feu s'est éteint ?");
     if (s.energy >= 99 && (daylight > 0.3 || this.sleptHours >= 9)) this.wake("Henri se réveille, engourdi.");
   }
