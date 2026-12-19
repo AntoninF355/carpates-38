@@ -16,4 +16,5 @@ Suivre [CONTRIBUTING.md](CONTRIBUTING.md) :
 ## Vérifier avant de proposer une fusion
 
 - `npm run build` sans erreur.
+- `npm run typecheck` et `npm test` sans erreur (scénarios de jeu, voir [tests/README.md](tests/README.md)).
 - Lancer le jeu (`npm run dev`, port 5173), le tester dans le navigateur, console sans erreur.

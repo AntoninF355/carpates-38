@@ -212,6 +212,7 @@ export class Wolf {
         p.x += dx * step;
         p.z += dz * step;
         this.pushOut(colliders);
+        this.stayOutOfLight(bx, bz, ctx.fire, ctx.fireRadius, FLEE_SPEED * dt);
         const progress = Math.hypot(p.x - bx, p.z - bz);
         if (progress < step * 0.3 && this.sidestep === 0) {
           this.sidestep = Math.random() < 0.5 ? -1 : 1;
@@ -240,6 +241,19 @@ export class Wolf {
     if (d >= radius) return t;
     const k = d > 0.01 ? radius / d : 0;
     return d > 0.01 ? new Vector3(center.x + dx * k, 0, center.z + dz * k) : new Vector3(center.x + radius, 0, center.z);
+  }
+
+  /** Le trajet non plus ne traverse pas la lumière : le loup en longe le bord. */
+  private stayOutOfLight(fromX: number, fromZ: number, fire: Vector3, radius: number, maxStep: number) {
+    if (radius <= 0) return;
+    const p = this.position;
+    const d = Math.hypot(p.x - fire.x, p.z - fire.z);
+    if (d >= radius || d < 0.01) return;
+    const before = Math.hypot(fromX - fire.x, fromZ - fire.z);
+    // Surpris dans la lumière (bûche ajoutée) : il en sort en courant, sans se téléporter.
+    const want = Math.min(radius, Math.max(d, before + maxStep));
+    p.x = fire.x + ((p.x - fire.x) / d) * want;
+    p.z = fire.z + ((p.z - fire.z) / d) * want;
   }
 
   private pushOut(colliders: Collider[]) {

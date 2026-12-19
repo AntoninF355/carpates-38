@@ -159,7 +159,16 @@ export class Game {
     return this.dayNight.day * 24 + this.dayNight.time;
   }
 
+  /** Horloge figée : seul simulate() fait avancer le jeu (tests automatiques). */
+  paused = false;
+
   update(dtRaw: number) {
+    if (!this.paused) this.simulate(dtRaw);
+    this.scene.render();
+  }
+
+  /** Fait avancer toute la logique du jeu, sans dessiner. */
+  simulate(dtRaw: number) {
     const dt = Math.min(dtRaw, 0.1);
     const running = this.started && !this.dead;
     const speed = this.sleeping ? SLEEP_SPEED : this.fast ? 10 : 1;
@@ -203,8 +212,6 @@ export class Game {
     this.fadeOccludingTrees(dt);
     this.updateMarker(dt);
     this.updateHud(dt, env.daylight);
-
-    this.scene.render();
   }
 
   // ---------------------------------------------------------------- actions

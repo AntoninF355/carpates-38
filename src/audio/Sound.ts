@@ -2,7 +2,11 @@
  * Sons générés en direct avec la Web Audio API : aucun fichier audio.
  * Le navigateur n'autorise le son qu'après une action du joueur : appeler unlock() au premier clic.
  */
+export type SoundName = "howl" | "growl" | "snarl" | "yelp" | "flare" | "crackle";
+
 export class Sound {
+  /** Appelé à chaque son réellement joué (utilisé par les tests). */
+  onPlay: ((name: SoundName, pan: number, volume: number) => void) | null = null;
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private reverb!: ConvolverNode;
@@ -96,6 +100,7 @@ export class Sound {
   }
 
   private crackle(level: number) {
+    this.onPlay?.("crackle", 0, level);
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const src = ctx.createBufferSource();
@@ -129,6 +134,7 @@ export class Sound {
   /** Hurlement de loup : montée, tenue avec vibrato, descente. */
   howl(pan: number, volume: number, delay = 0, pitch = 1) {
     if (!this.ctx) return;
+    this.onPlay?.("howl", pan, volume);
     const ctx = this.ctx;
     const t = ctx.currentTime + delay;
     const dur = 2.6 + Math.random() * 1.2;
@@ -173,11 +179,13 @@ export class Sound {
 
   /** Grondement sourd d'un loup qui approche. */
   growl(pan: number, volume: number) {
+    if (this.ctx) this.onPlay?.("growl", pan, volume);
     this.rough(pan, volume, 1.3, 260, 24, 0.12);
   }
 
   /** Attaque : bref et violent. */
   snarl(pan: number) {
+    if (this.ctx) this.onPlay?.("snarl", pan, 1);
     this.rough(pan, 1, 0.5, 900, 38, 0.3);
   }
 
@@ -223,6 +231,7 @@ export class Sound {
   /** Tir de fusée : souffle qui monte puis éclatement. */
   flare() {
     if (!this.ctx) return;
+    this.onPlay?.("flare", 0, 1);
     const ctx = this.ctx;
     const t = ctx.currentTime;
     const dest = this.out(0, 1, 0.8);
@@ -247,6 +256,7 @@ export class Sound {
   /** Un loup blessé ou effrayé : glapissement court. */
   yelp(pan: number, volume: number) {
     if (!this.ctx) return;
+    this.onPlay?.("yelp", pan, volume);
     const ctx = this.ctx;
     const t = ctx.currentTime;
     const dest = this.out(pan, volume, 0.5);
