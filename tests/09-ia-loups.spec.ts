@@ -274,29 +274,35 @@ test.describe("9. L'IA des loups", () => {
   });
 
   test("les loups se rapprochent un peu quand le feu faiblit, sans entrer dans la lumière", async ({ game }) => {
-    const prowl = (fuel: number) => game.call((p, fuel) => {
-      p.setHour(22);
+    const r = await game.call((p) => {
+      p.setHour(19.5);
       p.teleport(1.4, 0.6);
-      if (!p.wolves().length) p.spawnWolves(4);
-      let sum = 0, n = 0, inside = 0;
-      for (let i = 0; i < 500; i++) {
-        if (i % 10 === 0) p.setFuel(fuel);
-        p.step(0.1);
-        if (i < 150) continue;
-        const f = p.state().fire;
-        for (const w of p.wolves()) {
-          sum += w.distance;
-          n++;
-          if (Math.hypot(w.x - f.x, w.z - f.z) < f.safeRadius - 0.15) inside++;
+      p.spawnWolves(4);
+      let inside = 0;
+      // Même meute, feu plein puis feu bas, 17 s de mesure après 8 s d'adaptation
+      const mean = (fuel: number) => {
+        let sum = 0, n = 0;
+        for (let i = 0; i < 250; i++) {
+          if (i % 10 === 0) p.setFuel(fuel);
+          p.step(0.1);
+          if (i < 80) continue;
+          const f = p.state().fire;
+          for (const w of p.wolves()) {
+            sum += w.distance;
+            n++;
+            if (Math.hypot(w.x - f.x, w.z - f.z) < f.safeRadius - 0.15) inside++;
+          }
         }
-      }
-      return { mean: sum / n, inside };
-    }, fuel);
-    const high = await prowl(100);
-    const low = await prowl(10);
-    expect(high.mean - low.mean).toBeGreaterThan(1);
-    expect(high.mean - low.mean).toBeLessThan(3.5);
-    expect(low.mean).toBeGreaterThan(7);
-    expect(high.inside + low.inside).toBe(0);
+        return sum / n;
+      };
+      const high = mean(100);
+      const low = mean(10);
+      return { high, low, inside, wolves: p.wolves().length };
+    });
+    expect(r.wolves).toBe(4);
+    expect(r.high - r.low).toBeGreaterThan(1);
+    expect(r.high - r.low).toBeLessThan(3);
+    expect(r.low).toBeGreaterThan(7.5);
+    expect(r.inside).toBe(0);
   });
 });
