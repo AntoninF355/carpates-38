@@ -19,6 +19,10 @@ export class Player {
   private armR: Mesh;
   private phase = 0;
   private walk = 0;
+  /** Plus courte distance atteinte vers la cible, et temps passé sans s'en rapprocher. */
+  private bestDist = Infinity;
+  private stalled = 0;
+  private lastTarget: Vector3 | null = null;
 
   constructor(scene: Scene, private terrain: Terrain, x: number, z: number) {
     this.root = new TransformNode("player", scene);
@@ -74,8 +78,15 @@ export class Player {
     if (dir.lengthSquared() === 0 && this.moveTarget) {
       const d = this.moveTarget.subtract(this.position);
       d.y = 0;
-      if (d.length() < 0.15) this.moveTarget = null;
-      else dir = d.normalize();
+      const dist = d.length();
+      if (this.moveTarget !== this.lastTarget || dist < this.bestDist - 0.05) {
+        this.bestDist = dist;
+        this.stalled = 0;
+        this.lastTarget = this.moveTarget;
+      } else this.stalled += dt;
+      // Contourner peut éloigner un moment ; au-delà de 2 s sans progrès, Henri renonce.
+      if (dist < 0.15 || this.stalled > 2) this.moveTarget = null;
+      else dir = this.steer(this.moveTarget, d.scale(1 / dist), dist, colliders);
     }
 
     const moving = dir.lengthSquared() > 0;
@@ -104,6 +115,34 @@ export class Player {
     const moved = Math.hypot(this.position.x - before.x, this.position.z - before.z);
     if (moving && moved < SPEED * dt * 0.05) this.moveTarget = null; // bloqué contre un obstacle
     return moved;
+  }
+
+  /** Dévie la marche au clic pour longer le premier obstacle qui barre la route. */
+  private steer(target: Vector3, dir: Vector3, dist: number, colliders: Collider[]): Vector3 {
+    const p = this.position;
+    let first: Collider | null = null;
+    let firstAlong = Math.min(dist, 3);
+    for (const c of colliders) {
+      const min = c.r + RADIUS;
+      const cx = c.x - p.x;
+      const cz = c.z - p.z;
+      const along = cx * dir.x + cz * dir.z;
+      if (along <= 0 || along >= firstAlong) continue;
+      if (Math.abs(cx * dir.z - cz * dir.x) >= min) continue;
+      if (Math.hypot(c.x - target.x, c.z - target.z) < min) continue; // on vise l'obstacle lui-même
+      first = c;
+      firstAlong = along;
+    }
+    if (!first) return dir;
+    const cx = first.x - p.x;
+    const cz = first.z - p.z;
+    const d = Math.hypot(cx, cz);
+    // Tangente au cercle de l'obstacle, du côté déjà le plus dégagé
+    const side = cx * dir.z - cz * dir.x >= 0 ? -1 : 1;
+    const a = Math.asin(Math.min(1, (first.r + RADIUS + 0.08) / d)) * side;
+    const ux = cx / d;
+    const uz = cz / d;
+    return new Vector3(ux * Math.cos(a) + uz * Math.sin(a), 0, uz * Math.cos(a) - ux * Math.sin(a));
   }
 
   /** Place Henri à un endroit précis (réapparition). */

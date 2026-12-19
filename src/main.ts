@@ -17,5 +17,8 @@ title.addEventListener("click", () => {
   game.start();
 });
 
-// Accès depuis la console du navigateur pour déboguer.
-(window as unknown as { game: Game }).game = game;
+// API de débogage et de tests : absente de la version publiée (le code est retiré à la compilation).
+if (import.meta.env.DEV || import.meta.env.MODE === "test") {
+  const { installPlaytestApi } = await import("./debug/PlaytestApi");
+  installPlaytestApi(game);
+}
