@@ -142,6 +142,11 @@ export function installPlaytestApi(game: Game) {
       game.simulate(0);
     },
 
+    /** Fait marcher Henri vers un point, comme un clic au sol. */
+    walkTo(x: number, z: number) {
+      game["player"].moveTarget = new Vector3(x, 0, z);
+    },
+
     setGauges(values: Partial<Record<Gauge, number>>) {
       Object.assign(game.survival, values);
       game.simulate(0);
