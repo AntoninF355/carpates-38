@@ -1,3 +1,7 @@
+:root {
+  /* Halo sombre : le texte clair doit rester lisible sur la neige en plein jour. */
+  --halo: 0 0 2px #080c16, 0 0 3px #080c16, 0 0 6px rgba(8, 12, 22, 0.9), 0 0 12px rgba(8, 12, 22, 0.8);
+}
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
 #game { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 #vignette {
@@ -5,12 +9,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
   background: radial-gradient(ellipse at center, transparent 50%, rgba(5, 8, 16, 0.9) 100%);
   opacity: 0.4;
 }
-#hud, #hint {
+#hud, #bottom {
   position: fixed; font-family: Georgia, "Times New Roman", serif; color: #f4efe4;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); pointer-events: none;
+  text-shadow: var(--halo); pointer-events: none;
 }
 #hud { top: 18px; left: 22px; font-size: 20px; letter-spacing: 0.05em; }
-#hint { bottom: 16px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: 0.8; }
+/* Le bas de l'écran est une seule colonne : un texte qui passe à la ligne pousse les autres vers le haut. */
+#bottom { left: 22px; right: 22px; bottom: 16px; display: flex; flex-direction: column; align-items: center; }
+#hint { text-align: center; font-size: 13px; line-height: 16px; margin-top: 13px; }
 #title {
   position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(8, 12, 22, 0.55); cursor: pointer; transition: opacity 0.8s;
@@ -27,24 +33,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
   position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.5s;
   background: radial-gradient(ellipse at center, transparent 45%, rgba(200, 225, 245, 0.55) 85%, rgba(235, 245, 255, 0.85) 100%);
 }
-#gauges, #inventory, #fire-fuel, #message, #prompt, #sleep, #death {
-  font-family: Georgia, "Times New Roman", serif; color: #f4efe4; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+#gauges, #gain, #sleep, #death {
+  font-family: Georgia, "Times New Roman", serif; color: #f4efe4; text-shadow: var(--halo);
 }
 #gauges { position: fixed; right: 22px; top: 18px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; }
 .gauge { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .gauge .label { width: 96px; }
 .gauge .bar { width: 150px; height: 7px; background: rgba(10, 14, 24, 0.55); border: 1px solid rgba(244, 239, 228, 0.35); }
 .gauge .fill { display: block; height: 100%; transition: width 0.3s; }
-.gauge.low .label { color: #ffb3a0; animation: pulse 1.2s ease-in-out infinite; }
-#inventory { position: fixed; right: 22px; bottom: 46px; font-size: 14px; pointer-events: none; }
-#fire-fuel { position: fixed; right: 22px; bottom: 70px; font-size: 14px; pointer-events: none; display: none; }
+.gauge.low .label { color: #ffb3a0; animation: low 1.2s ease-in-out infinite; }
+@keyframes low { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+#inventory, #fire-fuel { align-self: flex-end; text-align: right; font-size: 14px; line-height: 17px; min-height: 17px; }
+#fire-fuel { margin: 8px 0 7px; visibility: hidden; }
 #message {
-  position: fixed; bottom: 140px; left: 0; right: 0; text-align: center; font-size: 18px; font-style: italic;
-  opacity: 0; transition: opacity 0.6s; pointer-events: none;
+  text-align: center; font-size: 18px; font-style: italic; margin-bottom: 12px;
+  opacity: 0; transition: opacity 0.6s;
 }
 #message.visible { opacity: 1; }
 #prompt {
-  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; pointer-events: none;
+  visibility: hidden; min-height: 18px; line-height: 18px; text-align: center; text-shadow: none;
   padding: 6px 14px; background: rgba(10, 14, 24, 0.6); border: 1px solid rgba(244, 239, 228, 0.3); font-size: 15px;
 }
 #sleep, #death {
@@ -52,9 +59,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
   background: rgba(3, 5, 10, 0.92); opacity: 0; pointer-events: none; transition: opacity 1.2s;
 }
 #sleep.visible, #death.visible { opacity: 1; }
-#death.visible { pointer-events: auto; cursor: pointer; }
+/* Les clics de panique au moment de la mort ne doivent pas sauter l'écran : il ne répond qu'une fois affiché. */
+#death.visible { pointer-events: auto; cursor: pointer; animation: not-yet 1.2s; }
+@keyframes not-yet { from, to { pointer-events: none; } }
 #sleep p { font-size: 22px; letter-spacing: 0.08em; }
+#sleep #wake-hint { font-size: 14px; margin-top: 36px; opacity: 0.8; }
 #death h2 { font-weight: normal; font-size: 34px; letter-spacing: 0.06em; }
+
+#gain { position: fixed; opacity: 0; pointer-events: none; font-size: 16px; white-space: nowrap; transform: translate(-50%, -100%); }
+#gain.rise { animation: rise 1.4s ease-out; }
+@keyframes rise {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, calc(-100% - 34px)); }
+}
 
 /* Loups */
 #hurt {

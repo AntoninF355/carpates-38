@@ -8,6 +8,22 @@ const GAUGES: { key: Gauge; label: string; color: string }[] = [
   { key: "health", label: "Santé", color: "#c8554b" },
 ];
 
+/** Temps minimum pour lire un message avant de passer au suivant, en secondes. */
+const READ_TIME = 2.5;
+/** Au-delà, un évènement interrompu n'est plus d'actualité. */
+const STALE_TIME = 10;
+
+interface Message {
+  text: string;
+  seconds: number;
+  /** Une simple réponse à une touche ou un clic : inutile de la remontrer si elle est interrompue. */
+  reply: boolean;
+  shown: number;
+  age: number;
+  /** Une alerte en attente est oubliée si elle n'est plus vraie. */
+  stillTrue?: () => boolean;
+}
+
 const $ = (id: string) => document.getElementById(id)!;
 
 /** Interface du jeu en HTML par-dessus le canevas. */
@@ -23,7 +39,10 @@ export class Hud {
   private hurtEl = $("hurt");
   private howlEl = $("howl");
   private howlTimer = 0;
-  private messageTimer = 0;
+  private current: Message | null = null;
+  private waiting: Message[] = [];
+  private gainEl = $("gain");
+  private sleeping = false;
   private lastInv = "";
 
   constructor() {
@@ -59,28 +78,79 @@ export class Hud {
   }
 
   setFireFuel(fuel: number, visible: boolean) {
-    this.fireEl.style.display = visible ? "block" : "none";
+    this.fireEl.style.visibility = visible ? "visible" : "hidden";
     if (visible) this.fireEl.textContent = fuel > 0 ? `Feu : ${Math.round(fuel)} %` : "Feu éteint";
   }
 
   setPrompt(text: string | null) {
-    this.prompt.style.display = text ? "block" : "none";
+    this.prompt.style.visibility = text ? "visible" : "hidden";
     if (text && this.prompt.textContent !== text) this.prompt.textContent = text;
   }
 
-  /** Une pensée d'Henri, affichée quelques secondes. */
+  /** Un évènement, affiché tout de suite ; s'il est interrompu avant d'être lu, il revient ensuite. */
   say(text: string, seconds = 4.5) {
-    this.message.textContent = text;
+    this.show({ text, seconds, reply: false, shown: 0, age: 0 });
+  }
+
+  /** Réponse immédiate à une action du joueur. */
+  reply(text: string) {
+    this.show({ text, seconds: 4.5, reply: true, shown: 0, age: 0 });
+  }
+
+  /** Une alerte : elle laisse le temps de lire le message en cours, puis s'affiche si elle est encore vraie. */
+  warn(text: string, stillTrue: () => boolean) {
+    const m: Message = { text, seconds: 4.5, reply: false, shown: 0, age: 0, stillTrue };
+    if (this.current && this.current.shown < READ_TIME) this.waiting.push(m);
+    else this.show(m);
+  }
+
+  private show(m: Message) {
+    const old = this.current;
+    if (old && old.text !== m.text && !old.reply && old.shown < READ_TIME) {
+      old.shown = 0;
+      this.waiting.unshift(old);
+    }
+    this.waiting = this.waiting.filter((w) => w.text !== m.text);
+    this.current = m;
+    this.message.textContent = m.text;
     this.message.classList.add("visible");
-    this.messageTimer = seconds;
+  }
+
+  private updateMessages(dt: number) {
+    if (this.sleeping) return; // rien n'est lisible sous l'écran de sommeil : tout attend le réveil
+    for (const w of this.waiting) w.age += dt;
+    this.waiting = this.waiting.filter((w) => (w.stillTrue ? w.stillTrue() : w.age < STALE_TIME));
+    const m = this.current;
+    if (!m) return;
+    m.shown += dt;
+    m.age += dt;
+    if (m.shown < (this.waiting.length ? READ_TIME : m.seconds)) return;
+    this.current = null;
+    const next = this.waiting.shift();
+    if (next) this.show(next);
+    else this.message.classList.remove("visible");
+  }
+
+  /** Petit texte qui s'élève au-dessus d'un point de l'écran : « +1 bois ». */
+  gain(text: string, at: { x: number; y: number }) {
+    this.gainEl.textContent = text;
+    this.gainEl.style.left = `${at.x}px`;
+    this.gainEl.style.top = `${at.y}px`;
+    this.gainEl.classList.remove("rise");
+    void this.gainEl.offsetWidth; // relance l'animation CSS
+    this.gainEl.classList.add("rise");
   }
 
   setSleeping(sleeping: boolean, clock = "") {
+    this.sleeping = sleeping;
     this.sleepEl.classList.toggle("visible", sleeping);
     if (sleeping) this.sleepEl.querySelector(".clock")!.textContent = clock;
   }
 
   setDead(dead: boolean) {
+    this.current = null;
+    this.waiting = [];
+    this.message.classList.remove("visible");
     this.deathEl.classList.toggle("visible", dead);
   }
 
@@ -114,9 +184,6 @@ export class Hud {
       this.howlTimer -= dt;
       if (this.howlTimer <= 0) this.howlEl.classList.remove("visible");
     }
-    if (this.messageTimer > 0) {
-      this.messageTimer -= dt;
-      if (this.messageTimer <= 0) this.message.classList.remove("visible");
-    }
+    this.updateMessages(dt);
   }
 }
