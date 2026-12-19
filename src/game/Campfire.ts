@@ -123,6 +123,11 @@ export class Campfire {
     return this.fuel > 0 ? 0.35 + 0.65 * (this.fuel / 100) : 0;
   }
 
+  /** Le feu est près de s'éteindre : trop faible pour dormir à côté. */
+  get dying() {
+    return this.fuel <= 8;
+  }
+
   /** Rayon dans lequel le feu réchauffe. */
   get heatRadius() {
     return 4.5 * (0.6 + 0.4 * this.strength);

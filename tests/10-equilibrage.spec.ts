@@ -63,8 +63,40 @@ test.describe("10. Équilibrage de la survie", () => {
   test("un feu à moitié plein donne une nuit plus courte et moins reposante", async ({ game }) => {
     const s = await sleepFrom21(game, 50);
     expect(s.time.hour).toBeLessThan(5);
-    expect(s.gauges.energy).toBeLessThan(92);
-    expect(s.gauges.energy).toBeGreaterThan(60);
+    expect(s.gauges.energy).toBeLessThan(80);
+    expect(s.gauges.energy).toBeGreaterThan(50);
+    expect(s.fire.fuel).toBeGreaterThan(5); // le froid le réveille à temps pour sauver le feu
+    expect(s.bites).toBe(0);
+    await expect(game.message()).toContainText("le feu va s'éteindre");
+  });
+
+  test("à durée égale, un grand feu repose mieux qu'un petit", async ({ game }) => {
+    const rest = (fuel: number) => game.call((p, fuel) => {
+      p.setHour(22);
+      p.teleport(1.4, 0.6);
+      p.setGauges({ warmth: 100, food: 100, energy: 10, health: 100 });
+      p.setFuel(fuel);
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyV" }));
+      const from = p.state().time.now;
+      while (p.state().sleeping && p.state().time.now < from + 1) p.step(1 / 30);
+      const gained = p.state().gauges.energy - 10;
+      p.setFuel(0); // réveille Henri pour la mesure suivante
+      p.step(0.1);
+      return gained;
+    }, fuel);
+    const big = await rest(100);
+    const small = await rest(25);
+    expect(small).toBeGreaterThan(3);
+    expect(big / small).toBeGreaterThan(1.5);
+  });
+
+  test("impossible de s'endormir près de braises", async ({ game }) => {
+    await game.teleport(1.4, 0.6);
+    await game.call((p) => p.setFuel(6));
+    await game.setGauges({ energy: 20 });
+    await game.press("KeyV");
+    expect((await game.state()).sleeping).toBe(false);
+    await expect(game.message()).toContainText("trop faible pour dormir");
   });
 
   test("une nuit de feu demande plusieurs bûches, mais moins qu'un chargement", async ({ game }) => {
@@ -97,10 +129,10 @@ test.describe("10. Équilibrage de la survie", () => {
     expect(hours).toBeGreaterThan(8);
   });
 
-  test("le négligent souffre, mais survit au moins à sa première nuit", async ({ game }) => {
-    const r = await game.call(playDays, { profile: "négligent", days: 1, wolves: true });
-    expect(r.died).toBe("");
-    expect(r.min.health).toBeLessThan(95);
-    expect(r.min.health).toBeGreaterThan(40);
+  test("le négligent passe sa première nuit, mais la deuxième le met en danger", async ({ game }) => {
+    const r = await game.call(playDays, { profile: "négligent", days: 2, wolves: true });
+    expect(r.mornings.length).toBeGreaterThanOrEqual(1);
+    expect(r.mornings[0].health).toBeGreaterThan(40);
+    expect(r.min.health).toBeLessThan(60);
   });
 });

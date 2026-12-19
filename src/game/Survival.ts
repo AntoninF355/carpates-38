@@ -15,7 +15,8 @@ export const RATES = {
   hunger: 4,
   tiredAwake: 4,
   tiredWalking: 6,
-  sleepRest: 9,
+  /** Repos près d'un feu plein ; multiplié par la chaleur reçue, un feu mourant repose mal. */
+  sleepRest: 14,
   /** Dégâts sur la santé quand une jauge est vide. */
   freezeDamage: 15,
   starveDamage: 8,
@@ -69,7 +70,7 @@ export class Survival {
     this.food = clamp(this.food - RATES.hunger * hours, 0, 100);
 
     let tired = ctx.moving ? RATES.tiredWalking : RATES.tiredAwake;
-    if (ctx.sleeping) tired = -RATES.sleepRest;
+    if (ctx.sleeping) tired = -RATES.sleepRest * ctx.heat;
     this.energy = clamp(this.energy - tired * hours, 0, 100);
 
     let dh = 0;

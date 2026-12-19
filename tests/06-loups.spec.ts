@@ -115,14 +115,15 @@ test.describe("6. Les loups", () => {
     expect(stuck, "positions jamais atteintes en 10 s").toEqual([]);
   });
 
-  test("Henri endormi sans feu est réveillé par une attaque", async ({ game }) => {
-    await game.call((p) => { p.setHour(21); p.teleport(1.4, 0.6); p.setFuel(8); p.spawnWolves(3); });
+  test("près d'un feu mourant, le froid réveille Henri avant les loups", async ({ game }) => {
+    await game.call((p) => { p.setHour(21); p.teleport(1.4, 0.6); p.setFuel(15); p.spawnWolves(3); });
     await game.setGauges({ warmth: 100, food: 100, energy: 10, health: 100 });
     await game.press("KeyV");
     await game.call((p) => { for (let i = 0; i < 300 && p.state().sleeping; i++) p.step(0.1); });
     const s = await game.state();
     expect(s.sleeping).toBe(false);
-    expect(s.dead).toBe(false);
-    await expect(game.message()).toContainText("Henri");
+    expect(s.gauges.health).toBe(100);
+    expect(s.fire.fuel).toBeGreaterThan(5);
+    await expect(game.message()).toContainText("le feu va s'éteindre");
   });
 });
