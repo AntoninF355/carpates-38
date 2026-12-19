@@ -1,6 +1,6 @@
 import { AbstractMesh, Color3, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
 import { Terrain, WALK_RADIUS } from "./terrain";
-import { lowPoly, mergeParts } from "./util";
+import { clamp, lowPoly, mergeParts } from "./util";
 import type { Collider } from "./world";
 
 const PROWL_SPEED = 3.4;
@@ -9,6 +9,10 @@ const FLEE_SPEED = 7;
 const BITE_RANGE = 1.2;
 /** Distance qu'un loup garde avec Henri quand il rôde : le temps de réagir à une charge. */
 const PROWL_DISTANCE = 7;
+/** Répit laissé à Henri entre deux attaques, en secondes. */
+const ATTACK_PAUSE = 3;
+/** De combien la ronde se resserre quand le feu de camp se meurt. */
+const LOW_FIRE_APPROACH = 2.5;
 /** Place qu'occupe un loup pour les autres : un corps mesure 2 unités, museau compris. */
 const WOLF_RADIUS = 1.85;
 /** Les loups en fuite ne vont pas plus loin : au-delà, le relief s'arrête. */
@@ -66,6 +70,12 @@ function makeWolfBody(scene: Scene): Mesh {
   const body = mergeParts("wolf", parts, scene);
   body.setEnabled(false);
   return body;
+}
+
+/** 0 : feu bien nourri, ou Henri loin du camp. 1 : Henri près de braises ou d'un feu éteint. */
+function lowFire(ctx: PackContext) {
+  if (Math.hypot(ctx.player.x - ctx.fire.x, ctx.player.z - ctx.fire.z) > 8) return 0;
+  return clamp((8 - ctx.fireRadius) / 3.25, 0, 1); // la lumière porte de 4,75 (braises) à 8 (feu plein)
 }
 
 export class Wolf {
@@ -194,7 +204,7 @@ export class Wolf {
           }
         }
         this.orbitAngle += (this.orbitDir * dt * PROWL_SPEED * 0.6) / this.orbitRadius;
-        const r = Math.max(this.orbitRadius, ctx.torchRadius + 2);
+        const r = Math.max(this.orbitRadius - LOW_FIRE_APPROACH * lowFire(ctx), ctx.torchRadius + 2);
         target = new Vector3(
           ctx.player.x + Math.cos(this.orbitAngle) * r,
           0,
@@ -354,6 +364,8 @@ export class Wolf {
 /** Meute : apparaît la nuit, rôde, attaque quand Henri n'est pas protégé, fuit au lever du jour. */
 export class WolfPack {
   wolves: Wolf[] = [];
+  /** Temps restant avant que la meute puisse attaquer de nouveau. */
+  private pause = 0;
   private template: Mesh;
   private eyesTemplate: Mesh;
   private eyeMat: StandardMaterial;
@@ -409,8 +421,11 @@ export class WolfPack {
   }
 
   update(dt: number, ctx: PackContext, colliders: Collider[], ev: PackEvents, darkness: number) {
-    // Un seul loup charge à la fois : les autres attendent leur tour.
-    const canCharge = () => !this.wolves.some((w) => w.state === "charge");
+    // Un seul loup charge à la fois, et la meute souffle entre deux attaques.
+    const charging = () => this.wolves.some((w) => w.state === "charge");
+    const wasCharging = charging();
+    const canCharge = () => this.pause <= 0 && !wasCharging && !charging();
+    this.pause -= dt;
     this.wolves = this.wolves.filter((w) => {
       const others = this.wolves
         .filter((o) => o !== w)
@@ -419,6 +434,7 @@ export class WolfPack {
       if (gone) w.dispose();
       return !gone;
     });
+    if (wasCharging && !charging()) this.pause = ATTACK_PAUSE;
     // Les yeux brillent dans le noir, presque invisibles en plein jour.
     const k = 0.25 + 0.75 * darkness;
     this.eyeMat.emissiveColor.set(k, 0.85 * k, 0.3 * k);

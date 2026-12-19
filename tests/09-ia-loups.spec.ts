@@ -250,4 +250,53 @@ test.describe("9. L'IA des loups", () => {
     });
     expect(r).toEqual({ asleep: true, inside: 0, bites: 0 });
   });
+
+  test("la meute laisse un répit entre deux attaques", async ({ game }) => {
+    const r = await game.call((p) => {
+      const o = p.openSpot();
+      p.setHour(22);
+      p.teleport(o.x, o.z);
+      p.spawnWolves(4);
+      const bites: number[] = [];
+      let seen = 0;
+      for (let t = 0; t < 90; t += 0.1) {
+        if (t % 5 < 0.1) p.setGauges({ health: 100, warmth: 100, food: 100 });
+        p.step(0.1);
+        const n = p.sounds("snarl").length;
+        if (n > seen) bites.push(t);
+        seen = n;
+      }
+      return bites;
+    });
+    const gaps = r.slice(1).map((t, i) => t - r[i]);
+    expect(r.length).toBeGreaterThan(4); // la nuit sans feu reste dangereuse
+    expect(Math.min(...gaps)).toBeGreaterThan(3);
+  });
+
+  test("les loups se rapprochent un peu quand le feu faiblit, sans entrer dans la lumière", async ({ game }) => {
+    const prowl = (fuel: number) => game.call((p, fuel) => {
+      p.setHour(22);
+      p.teleport(1.4, 0.6);
+      if (!p.wolves().length) p.spawnWolves(4);
+      let sum = 0, n = 0, inside = 0;
+      for (let i = 0; i < 500; i++) {
+        if (i % 10 === 0) p.setFuel(fuel);
+        p.step(0.1);
+        if (i < 150) continue;
+        const f = p.state().fire;
+        for (const w of p.wolves()) {
+          sum += w.distance;
+          n++;
+          if (Math.hypot(w.x - f.x, w.z - f.z) < f.safeRadius - 0.15) inside++;
+        }
+      }
+      return { mean: sum / n, inside };
+    }, fuel);
+    const high = await prowl(100);
+    const low = await prowl(10);
+    expect(high.mean - low.mean).toBeGreaterThan(1);
+    expect(high.mean - low.mean).toBeLessThan(3.5);
+    expect(low.mean).toBeGreaterThan(7);
+    expect(high.inside + low.inside).toBe(0);
+  });
 });
