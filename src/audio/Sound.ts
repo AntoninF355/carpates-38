@@ -2,7 +2,7 @@
  * Sons générés en direct avec la Web Audio API : aucun fichier audio.
  * Le navigateur n'autorise le son qu'après une action du joueur : appeler unlock() au premier clic.
  */
-export type SoundName = "howl" | "growl" | "snarl" | "yelp" | "flare" | "crackle";
+export type SoundName = "howl" | "growl" | "snarl" | "yelp" | "flare" | "crackle" | "pickUp" | "log";
 
 export class Sound {
   /** Appelé à chaque son réellement joué (utilisé par les tests). */
@@ -251,6 +251,40 @@ export class Sound {
     src.connect(bp).connect(g).connect(dest);
     src.start(t);
     src.stop(t + 2);
+  }
+
+  /** Branche ramassée : deux petits craquements de bois. */
+  pickUp() {
+    if (!this.ctx) return;
+    this.onPlay?.("pickUp", 0, 1);
+    this.knock(0, 900, 0.05, 0.16);
+    this.knock(0.07, 1250, 0.04, 0.1);
+  }
+
+  /** Bûche posée dans le feu : un choc sourd, puis les braises remuent. */
+  log() {
+    if (!this.ctx) return;
+    this.onPlay?.("log", 0, 1);
+    this.knock(0, 220, 0.14, 0.4);
+    for (let i = 0; i < 4; i++) this.knock(0.08 + i * 0.06, 2200 + i * 300, 0.03, 0.08);
+  }
+
+  /** Choc bref : du bruit filtré autour d'une fréquence. */
+  private knock(delay: number, freq: number, dur: number, level: number) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 3;
+    bp.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(level, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp).connect(g).connect(this.out(0, 1, 0.15));
+    src.start(t, Math.random());
+    src.stop(t + dur);
   }
 
   /** Un loup blessé ou effrayé : glapissement court. */
