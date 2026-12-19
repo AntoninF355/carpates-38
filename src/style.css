@@ -63,6 +63,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
 #death.visible { pointer-events: auto; cursor: pointer; animation: not-yet 1.2s; }
 @keyframes not-yet { from, to { pointer-events: none; } }
 #sleep p { font-size: 22px; letter-spacing: 0.08em; }
+#sleep #wake-hint { font-size: 14px; margin-top: 36px; opacity: 0.8; }
 #death h2 { font-weight: normal; font-size: 34px; letter-spacing: 0.06em; }
 
 #gain { position: fixed; opacity: 0; pointer-events: none; font-size: 16px; white-space: nowrap; transform: translate(-50%, -100%); }

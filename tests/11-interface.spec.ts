@@ -241,4 +241,21 @@ test.describe("11. La souris et le clavier", () => {
     await game.step(0.1);
     expect((await game.state()).dead).toBe(false);
   });
+
+  test("une touche réveille Henri, et il peut agir aussitôt", async ({ game }) => {
+    await game.call((p) => { p.setHour(22); p.teleport(1.4, 0.6); p.setFuel(90); });
+    await game.setGauges({ energy: 30 });
+    await game.press("KeyV");
+    await expect(game.page.locator("#sleep")).toHaveClass(/visible/);
+    await expect(game.page.locator("#wake-hint")).toContainText("se réveiller");
+    await game.step(1);
+    await game.press("KeyV");
+    const s = await game.state();
+    expect(s.sleeping).toBe(false);
+    expect(s.gauges.energy).toBeGreaterThan(30);
+    await expect(game.page.locator("#sleep")).not.toHaveClass(/visible/);
+    await expect(game.message()).toContainText("se lever");
+    await game.hold("KeyS", 0.5);
+    expect((await game.state()).player).not.toMatchObject({ x: s.player.x, z: s.player.z });
+  });
 });

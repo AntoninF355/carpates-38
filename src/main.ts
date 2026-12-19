@@ -1,4 +1,5 @@
 import { Engine } from "@babylonjs/core";
+import { DEV_TOOLS } from "./debug/devTools";
 import { Game } from "./game/Game";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -18,7 +19,7 @@ title.addEventListener("click", () => {
 });
 
 // API de débogage et de tests : absente de la version publiée (le code est retiré à la compilation).
-if (import.meta.env.DEV || import.meta.env.MODE === "test") {
+if (DEV_TOOLS) {
   const { installPlaytestApi } = await import("./debug/PlaytestApi");
   installPlaytestApi(game);
 }

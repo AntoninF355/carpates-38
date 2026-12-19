@@ -12,6 +12,7 @@ import {
   Vector3,
 } from "@babylonjs/core";
 import { Sound } from "../audio/Sound";
+import { DEV_TOOLS } from "../debug/devTools";
 import { Hud } from "../ui/Hud";
 import { Campfire } from "./Campfire";
 import { DayNight } from "./DayNight";
@@ -650,12 +651,13 @@ export class Game {
         case "KeyE": this.cam.rotate(1); break;
         case "KeyF": this.interact(); break;
         case "KeyR": this.eat(); break;
-        case "KeyV": this.trySleep(); break;
+        case "KeyV": this.sleeping ? this.wake("Henri se force à se lever.") : this.trySleep(); break;
         case "KeyG": this.lightTorch(); break;
         case "KeyX": this.fireFlare(); break;
-        case "KeyN": this.dayNight.addHours(3); break;
-        case "KeyT": this.fast = !this.fast; break;
       }
+      // Touches de triche, pour le développement seulement
+      if (DEV_TOOLS && e.code === "KeyN") this.dayNight.addHours(3);
+      if (DEV_TOOLS && e.code === "KeyT") this.fast = !this.fast;
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => {
@@ -701,8 +703,9 @@ export class Game {
     const text =
       `${move || "ZQSD / WASD"} ou clic : marcher · ${L("KeyF", "F")} : agir · ${L("KeyR", "R")} : manger · ` +
       `${L("KeyV", "V")} : dormir · ${L("KeyG", "G")} : torche · ${L("KeyX", "X")} : fusée · ` +
-      `${L("KeyQ", "A")} / ${L("KeyE", "E")} : caméra · ` +
-      `${L("KeyN", "N")} : +3 h · ${L("KeyT", "T")} : temps rapide`;
+      `${L("KeyQ", "A")} / ${L("KeyE", "E")} : caméra` +
+      (DEV_TOOLS ? ` · ${L("KeyN", "N")} : +3 h · ${L("KeyT", "T")} : temps rapide` : "");
+    document.getElementById("wake-hint")!.textContent = `${L("KeyV", "V")} : se réveiller`;
     // On ne va à la ligne qu'entre deux commandes, jamais au milieu
     hint.textContent = text.split(" · ").map((t) => t.replaceAll(" ", "\u00a0")).join(" · ");
   }
