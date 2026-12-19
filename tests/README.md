@@ -11,7 +11,7 @@
 7. **Mourir et reprendre** au feu de camp.
 8. **Les sons** : crépitement, hurlement, grognement, morsure, fusée.
 
-Les entrées sont de vraies touches et de vrais clics. L'horloge du jeu est figée et avancée par les tests, et le hasard a une graine fixe : un échec se reproduit à l'identique.
+Les entrées sont de vraies touches et de vrais clics. L'horloge du jeu est figée et avancée par les tests, et le hasard a une graine fixe. Le rendu consomme aussi du hasard : deux passages sont proches, pas identiques, et les seuils des tests gardent une marge.
 
 ## L'API `window.playtest`
 

@@ -8,7 +8,8 @@ export default defineConfig({
   timeout: 90_000,
   // L'horloge du jeu est pilotée par les tests : la charge de la machine ne change pas les résultats.
   fullyParallel: true,
-  workers: 5,
+  // Un seul Chrome par défaut, pour ménager le processeur ; `npm test -- --workers=4` va plus vite.
+  workers: 1,
   expect: { timeout: 2_000 },
   reporter: [["list"], ["json", { outputFile: "test-results/results.json" }]],
   use: {
