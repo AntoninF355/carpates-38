@@ -371,15 +371,15 @@ export class Game {
     }
 
     if (this.pack.active && dark && now >= this.nextHowlAt) {
-      const c = this.pack.center();
-      if (c) this.howlFrom(c, 1 + Math.floor(Math.random() * 2));
+      const w = this.pack.howler();
+      if (w) this.howlFrom(w.position, 1 + Math.floor(Math.random() * 2));
       this.nextHowlAt = now + 1.5 + Math.random() * 2;
     }
     if (!this.pack.active) return;
 
     const p = this.player.position;
     const fireR = this.fireRadius;
-    const nearFire = fireR > 0 && Math.hypot(p.x - this.fire.position.x, p.z - this.fire.position.z) < fireR - 0.5;
+    const nearFire = fireR > 0 && Math.hypot(p.x - this.fire.position.x, p.z - this.fire.position.z) < fireR;
     const ctx = {
       player: p,
       playerSafe: this.torch.lit || nearFire,
