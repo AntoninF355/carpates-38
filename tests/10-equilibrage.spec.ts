@@ -109,6 +109,21 @@ test.describe("10. Équilibrage de la survie", () => {
     expect(burnt / 25).toBeLessThan(5.5); // sur 6 portées : il en reste pour une torche
   });
 
+  test("les églantiers couvrent la faim de justesse, et demandent de marcher", async ({ game }) => {
+    const r = await game.call((p) => {
+      p.teleport(1.4, 0.6);
+      const bushes = p.nearby(99, "bush");
+      p.setGauges({ food: 90 });
+      p.advanceHours(2);
+      const need = ((90 - p.state().gauges.food) / 2) * 24;
+      return { distances: bushes.map((b) => b.distance), need };
+    });
+    const perDay = (r.distances.length * 3 * 15) / 2; // 3 cynorhodons à 15 points, repousse en 48 h
+    expect(perDay / r.need).toBeGreaterThan(1);
+    expect(perDay / r.need).toBeLessThan(1.5);
+    expect(Math.min(...r.distances)).toBeGreaterThan(8);
+  });
+
   for (const seed of [0, 1]) {
     test(`le joueur ordinaire passe trois jours sans être en danger (hasard ${seed})`, async ({ game }) => {
       const r = await game.call(playDays, { profile: "ordinaire", days: 3, wolves: true, seed });
