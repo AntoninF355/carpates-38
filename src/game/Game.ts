@@ -245,7 +245,7 @@ export class Game {
     const inv = this.survival.inventory;
     switch (item.kind) {
       case "wood":
-        if (inv.wood >= MAX_WOOD) return this.hud.reply("Je ne peux pas porter plus de bois.");
+        if (inv.wood >= MAX_WOOD) return this.hud.reply("Henri ne peut pas porter plus de bois.");
         inv.wood++;
         this.sound.pickUp();
         this.hud.gain("+1 bois", this.toScreen(this.player.position, 2.1));
@@ -264,7 +264,7 @@ export class Game {
         this.hud.say("Trois rations et le pistolet lance-fusées, avec deux fusées.", 5);
         break;
       case "fire": {
-        if (inv.wood <= 0) return this.hud.reply("Il me faut du bois sec.");
+        if (inv.wood <= 0) return this.hud.reply("Henri n'a pas de bois sec.");
         const fuelBefore = this.fire.fuel;
         const wasOut = fuelBefore <= 0;
         if (!this.fire.addWood()) return this.hud.reply("Le feu est bien nourri.");
@@ -280,7 +280,7 @@ export class Game {
   /** Un églantier déjà cueilli ou l'épave déjà fouillée : le dire plutôt que de rester muet. */
   private sayIfSpent(item: Interactable | null) {
     if (item?.kind === "bush") this.hud.reply("Il n'y a plus rien à cueillir ici.");
-    if (item?.kind === "wreck") this.hud.reply("J'ai déjà fouillé l'épave.");
+    if (item?.kind === "wreck") this.hud.reply("Henri a déjà fouillé l'épave.");
   }
 
   /** Masque un objet ramassé ; il réapparaît après `hours` heures de jeu. */
@@ -372,7 +372,7 @@ export class Game {
       this.interact(p);
     } else if (!this.player.moveTarget) {
       this.pending = null; // bloqué en chemin
-      this.hud.reply("Je n'arrive pas à l'atteindre d'ici.");
+      this.hud.reply("Henri n'arrive pas à l'atteindre d'ici.");
     }
   }
 
@@ -452,7 +452,7 @@ export class Game {
       this.sleeping = false;
       this.hud.say("Un loup ! Henri se réveille en sursaut.");
     } else if (!this.bitten) {
-      this.hud.say("Un loup m'a mordu ! Vite, près du feu.");
+      this.hud.say("Un loup a mordu Henri ! Vite, près du feu.");
     }
     this.bitten = true;
   }
@@ -487,7 +487,7 @@ export class Game {
     if (this.torch.lit) return this.hud.reply("La torche brûle déjà.");
     const d = Vector3.Distance(this.player.position, this.fire.position);
     if (this.fire.strength <= 0 || d > 2.2) return this.hud.reply("Il faut allumer la torche au feu.");
-    if (this.survival.inventory.wood <= 0) return this.hud.reply("Il me faut une branche.");
+    if (this.survival.inventory.wood <= 0) return this.hud.reply("Henri n'a pas de branche à allumer.");
     this.survival.inventory.wood--;
     this.torch.ignite();
     this.hud.reply("Henri allume une torche.");
