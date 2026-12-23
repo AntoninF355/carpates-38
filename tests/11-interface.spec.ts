@@ -127,6 +127,11 @@ test.describe("11. Les actions", () => {
     await expect(game.prompt()).not.toContainText("torche");
     await game.setGauges({ energy: 95 });
     await expect(game.prompt()).not.toContainText("dormir");
+    // Feu mourant : Henri refuserait de dormir, l'invite ne le propose pas
+    await game.setGauges({ energy: 60 });
+    await game.call((p) => p.setFuel(5));
+    await expect(game.prompt()).toHaveText(/ajouter une bûche/);
+    await expect(game.prompt()).not.toContainText("dormir");
     await game.call((p) => p.setFuel(0));
     await expect(game.prompt()).toHaveText(/rallumer le feu$/);
     await game.setInventory({ wood: 0 });

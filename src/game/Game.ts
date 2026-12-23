@@ -551,7 +551,7 @@ export class Game {
         if (this.fire.fuel >= 95) parts.push("Le feu est bien nourri"); // même seuil que Campfire.addWood
         else parts.push(wood ? `${F} : ajouter une bûche` : "Il faut du bois pour le feu");
         if (wood && !this.torch.lit) parts.push(`${this.keyLabel("KeyG", "G")} : torche`);
-        if (this.survival.energy <= 85) parts.push(`${V} : dormir`);
+        if (this.survival.energy <= 85 && !this.fire.dying) parts.push(`${V} : dormir`); // même règle que trySleep
         return parts.join(" · ");
       }
     }
