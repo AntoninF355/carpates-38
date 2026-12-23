@@ -157,7 +157,7 @@ export class Game {
     this.started = true;
     this.sound.unlock();
     this.canvas.focus();
-    this.hud.say("Le blizzard s'est calmé. Il faut garder ce feu en vie jusqu'au matin.", 6);
+    this.hud.say("Le blizzard s'est calmé. Il faudra garder ce feu en vie toute la nuit.", 6);
   }
 
   onResize() {
