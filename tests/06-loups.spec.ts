@@ -63,7 +63,7 @@ test.describe("6. Les loups", () => {
       p.spawnWolves(4);
       let closest = Infinity;
       let seconds = 0;
-      while (p.state().torch.lit && seconds < 60) {
+      while (p.state().torch.lit && seconds < 120) {
         p.step(0.1);
         seconds += 0.1;
         if (p.state().torch.lit) for (const w of p.wolves()) closest = Math.min(closest, w.distance);
@@ -72,7 +72,7 @@ test.describe("6. Les loups", () => {
     });
     expect(r.bites).toBe(0);
     expect(r.closest).toBeGreaterThan(4);
-    expect(r.seconds).toBeCloseTo(30, 0);
+    expect(r.seconds).toBeCloseTo(60, 0); // 2 h de jeu
   });
 
   test("une fusée chasse la meute pour la nuit", async ({ game }) => {

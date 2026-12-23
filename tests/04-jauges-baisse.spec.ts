@@ -13,7 +13,11 @@ test.describe("4. Laisser les jauges se vider", () => {
       await game.call((p) => p.setHour(10));
       await game.setGauges({ warmth: 90, food: 90, energy: 90, health: 100, [g.key]: 26 });
       await expect(game.gauge(g.label)).not.toHaveClass(/low/);
-      await game.hours(0.35);
+      // Avance jusqu'au passage sous 25, puis une demi-seconde pour l'affichage
+      await game.call((p, key) => {
+        for (let i = 0; i < 600 && p.state().gauges[key] >= 25; i++) p.step(0.1);
+        p.step(0.5);
+      }, g.key);
       expect((await game.state()).gauges[g.key]).toBeLessThan(25);
       await expect(game.gauge(g.label)).toHaveClass(/low/);
       await expect(game.message()).toContainText(g.text);

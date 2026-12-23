@@ -17,7 +17,7 @@ export class DayNight {
   time = 9; // le matin : une journée pour se préparer avant la nuit
   day = 1;
   /** Durée d'une journée complète en secondes réelles. */
-  secondsPerDay = 360;
+  secondsPerDay = 720; // 12 min : 30 s réelles par heure de jeu
 
   readonly sun: DirectionalLight;
   readonly hemi: HemisphericLight;

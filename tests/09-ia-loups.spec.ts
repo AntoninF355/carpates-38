@@ -210,7 +210,7 @@ test.describe("9. L'IA des loups", () => {
       const dz = p.screenPoint(me.x, me.z + 1).x - o.x;
       const n = Math.hypot(dx, dz);
       // Deux loups à gauche, deux à droite : le centre de la meute tombe sur Henri.
-      for (let i = 0; i < 1200; i++) {
+      for (let i = 0; i < 2400; i++) { // 240 s, soit 8 h de jeu : plusieurs hurlements
         p.setFuel(70);
         for (let k = 0; k < 4; k++) {
           const s = k % 2 ? 11 : -11;
@@ -270,7 +270,7 @@ test.describe("9. L'IA des loups", () => {
     });
     const gaps = r.slice(1).map((t, i) => t - r[i]);
     expect(r.length).toBeGreaterThan(4); // la nuit sans feu reste dangereuse
-    expect(Math.min(...gaps)).toBeGreaterThan(3);
+    expect(Math.min(...gaps)).toBeGreaterThan(10); // ATTACK_PAUSE, plus la charge
   });
 
   test("les loups se rapprochent un peu quand le feu faiblit, sans entrer dans la lumière", async ({ game }) => {

@@ -1,7 +1,7 @@
 import { expect, test, type GameDriver } from "./game";
 import { playDays } from "./joueurs";
 
-/** Secondes réelles entre l'alerte (jauge à 25), la jauge vide et la mort, loin du feu et sans loups. */
+/** Heures de jeu entre l'alerte (jauge à 25), la jauge vide et la mort, loin du feu et sans loups. */
 function margin(game: GameDriver, gauge: "warmth" | "food" | "energy", hour: number) {
   return game.call((p, [gauge, hour]) => {
     document.getElementById("death")!.click(); // reprend après la mort de la mesure précédente
@@ -10,12 +10,14 @@ function margin(game: GameDriver, gauge: "warmth" | "food" | "energy", hour: num
     p.teleport(0, 20);
     p.setGauges({ ...full, health: 100, [gauge]: 25 });
     let empty = Infinity;
-    for (let t = 0.5; t <= 400; t += 0.5) {
+    const start = p.state().time.now;
+    for (let n = 0; n < 2000; n++) {
       const h = p.state().time.hour;
       if (h > 17 && h < 24) p.spawnWolves(0); // une meute vide : nuit sans loups
       p.setGauges({ ...full, [gauge]: p.state().gauges[gauge] });
       p.step(0.5);
       const s = p.state();
+      const t = s.time.now - start;
       if (s.gauges[gauge] <= 0) empty = Math.min(empty, t);
       if (s.dead) return { empty, death: t };
     }
@@ -42,12 +44,12 @@ test.describe("10. Équilibrage de la survie", () => {
     const coldDay = await margin(game, "warmth", 7);
     const hunger = await margin(game, "food", 10);
     const tired = await margin(game, "energy", 10);
-    expect(coldNight.empty).toBeGreaterThan(25);
-    expect(coldNight.death).toBeGreaterThan(100);
-    expect(coldNight.death).toBeLessThan(200); // le froid reste une vraie menace
+    expect(coldNight.empty).toBeGreaterThan(1.6);
+    expect(coldNight.death).toBeGreaterThan(6.5);
+    expect(coldNight.death).toBeLessThan(13.5); // le froid reste une vraie menace
     expect(coldDay.death).toBeGreaterThan(coldNight.death);
     expect(hunger.death).toBeGreaterThan(coldDay.death * 1.3);
-    expect(tired.empty).toBeGreaterThan(60);
+    expect(tired.empty).toBeGreaterThan(4);
     expect(tired.death).toBe(Infinity); // la fatigue ralentit, elle ne tue pas
   });
 
@@ -64,7 +66,7 @@ test.describe("10. Équilibrage de la survie", () => {
     const s = await sleepFrom21(game, 30);
     expect(s.time.hour).toBeLessThan(5);
     expect(s.gauges.energy).toBeLessThan(80);
-    expect(s.gauges.energy).toBeGreaterThan(50);
+    expect(s.gauges.energy).toBeGreaterThan(45);
     expect(s.fire.fuel).toBeGreaterThan(5); // le froid le réveille à temps pour sauver le feu
     expect(s.bites).toBe(0);
     await expect(game.message()).toContainText("le feu va s'éteindre");
