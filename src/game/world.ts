@@ -243,7 +243,7 @@ function buildTracks(scene: Scene, terrain: Terrain) {
   }
   const tracks = Mesh.MergeMeshes(prints, true)!;
   tracks.name = "tracks";
-  const mat = flatMaterial(scene, "trackMat", "#b3bfce");
+  const mat = flatMaterial(scene, "trackMat", "#75869f");
   mat.backFaceCulling = false;
   tracks.material = mat;
   tracks.receiveShadows = true;

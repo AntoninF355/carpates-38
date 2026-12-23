@@ -11,7 +11,7 @@
 7. **Mourir et reprendre** au feu de camp.
 8. **Les sons** : crépitement, hurlement, grognement, morsure, fusée.
 
-D'autres fichiers couvrent l'IA des loups (09), l'équilibrage (10), l'interface (11) et la sauvegarde (12).
+D'autres fichiers couvrent l'IA des loups (09), l'équilibrage (10), l'interface (11), la sauvegarde (12) et la forêt avec la cabane (13).
 
 Les entrées sont de vraies touches et de vrais clics. L'horloge du jeu est figée et avancée par les tests, et le hasard a une graine fixe. Le rendu consomme aussi du hasard : deux passages sont proches, pas identiques, et les seuils des tests gardent une marge.
 
@@ -22,6 +22,7 @@ Disponible avec `npm run dev` et dans les tests, retirée de la version publiée
 ```js
 playtest.state()            // position, jauges, inventaire, feu, heure
 playtest.nearby(10)         // objets interactifs proches
+playtest.forest()           // sentier et porte de la cabane
 playtest.wolves()           // état et position des loups
 playtest.teleport(8, -5)
 playtest.setHour(22)        // saute à 22 h
