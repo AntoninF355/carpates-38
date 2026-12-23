@@ -10,7 +10,7 @@ const BITE_RANGE = 1.2;
 /** Distance qu'un loup garde avec Henri quand il rôde : le temps de réagir à une charge. */
 const PROWL_DISTANCE = 7;
 /** Répit laissé à Henri entre deux attaques, en secondes. */
-const ATTACK_PAUSE = 3;
+const ATTACK_PAUSE = 10;
 /** De combien la ronde se resserre quand le feu de camp se meurt. */
 const LOW_FIRE_APPROACH = 2.5;
 /** Place qu'occupe un loup pour les autres : un corps mesure 2 unités, museau compris. */
