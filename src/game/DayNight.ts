@@ -14,7 +14,7 @@ const SUN_HIGH = Color3.FromHexString("#fff1dc");
 /** Cycle jour/nuit : soleil d'hiver bas, crépuscule orangé, nuits bleues très sombres. */
 export class DayNight {
   /** Heure de la journée, de 0 à 24. */
-  time = 16.5;
+  time = 9; // le matin : une journée pour se préparer avant la nuit
   day = 1;
   /** Durée d'une journée complète en secondes réelles. */
   secondsPerDay = 360;

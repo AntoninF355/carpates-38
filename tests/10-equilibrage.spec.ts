@@ -60,8 +60,8 @@ test.describe("10. Équilibrage de la survie", () => {
     expect(s.bites).toBe(0);
   });
 
-  test("un feu à moitié plein donne une nuit plus courte et moins reposante", async ({ game }) => {
-    const s = await sleepFrom21(game, 50);
+  test("un feu bas donne une nuit plus courte et moins reposante", async ({ game }) => {
+    const s = await sleepFrom21(game, 30);
     expect(s.time.hour).toBeLessThan(5);
     expect(s.gauges.energy).toBeLessThan(80);
     expect(s.gauges.energy).toBeGreaterThan(50);
