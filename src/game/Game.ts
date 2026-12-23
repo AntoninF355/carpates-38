@@ -14,7 +14,7 @@ import {
 import { Sound } from "../audio/Sound";
 import { DEV_TOOLS } from "../debug/devTools";
 import { Hud } from "../ui/Hud";
-import { Campfire } from "./Campfire";
+import { Campfire, FireLight } from "./Campfire";
 import { DayNight } from "./DayNight";
 import { Footprints } from "./Footprints";
 import { buildInteractables, type Interactable } from "./Interactables";
@@ -23,7 +23,7 @@ import { Player } from "./Player";
 import { SAVE_VERSION, type SaveData } from "./Save";
 import { Snow } from "./Snow";
 import { MAX_WOOD, Survival, type Gauge } from "./Survival";
-import { CAMP, Terrain } from "./terrain";
+import { CABIN_FIRE, CAMP, CLEARING, distanceToTrail, FOREST, Terrain } from "./terrain";
 import { Flare, Torch, TORCH_RADIUS } from "./Tools";
 import { clamp, radialTexture } from "./util";
 import { BITE_DAMAGE, WolfPack, type PackEvents, type Wolf } from "./Wolves";
@@ -44,6 +44,16 @@ const HIGHLIGHT = new Color3(1, 0.45, 0.05);
 const SAVE_EVERY = 10;
 const SAVE_NOTICE = 45;
 
+/** Le soleil ne projette que les ombres à cette distance d'Henri : tout ce que l'écran peut montrer. */
+const SHADOW_DISTANCE = 62;
+
+/** Lieux dont la découverte s'annonce une seule fois par partie. */
+const PLACES: { id: string; text: string; near: (x: number, z: number) => boolean }[] = [
+  { id: "traces", text: "Des traces de raquettes. Quelqu'un est passé par ici.", near: (x, z) => distanceToTrail(x, z) < 2.5 },
+  { id: "foret", text: "La forêt noire. Les traces continuent entre les sapins.", near: (x, z) => Math.hypot(x - FOREST.x, z - FOREST.z) < FOREST.r - 2 },
+  { id: "cabane", text: "Une cabane de trappeur, avec un foyer devant la porte.", near: (x, z) => Math.hypot(x - CLEARING.x, z - CLEARING.z) < CLEARING.r + 1 },
+];
+
 const SLEEP_SPEED = 40; // le temps passe 40 fois plus vite pendant le sommeil
 /** De la plus grave à la moins grave : c'est l'ordre d'affichage quand plusieurs alertes tombent ensemble. */
 const WARNINGS: Record<Gauge, string> = {
@@ -59,12 +69,24 @@ export class Game {
   private terrain: Terrain;
   private dayNight: DayNight;
   private player: Player;
-  private fire: Campfire;
+  /** Foyers du monde : le camp de l'épave, puis celui de la cabane. */
+  private fires: Campfire[];
+  private fireLight: FireLight;
+  /** Foyer que la lumière éclaire, et temps écoulé pour la faire vaciller. */
+  private litFire: Campfire | null = null;
+  private flicker = 0;
+  /** Rang du dernier foyer où Henri s'est réchauffé : il y reprend après sa mort. */
+  private lastFire = 0;
+  private found = new Set<string>();
   private snow: Snow;
   private prints: Footprints;
-  private trees: Tree[];
+  /** Ce qui peut cacher Henri : sapins et cabane. */
+  private occluders: Tree[];
   private colliders: Collider[];
   private sunShadow: ShadowGenerator;
+  private casters: AbstractMesh[];
+  /** Où se trouvait Henri quand la liste des ombres a été refaite. */
+  private shadowCenter: Vector3 | null = null;
   private marker: Mesh;
   private markerLife = 0;
 
@@ -122,19 +144,25 @@ export class Game {
     this.dayNight = new DayNight(scene);
     this.terrain = new Terrain(scene);
     const world = buildWorld(scene, this.terrain);
-    this.trees = world.trees;
+    this.casters = world.casters;
+    this.occluders = [
+      ...world.trees,
+      ...world.forestTrees,
+      { mesh: world.cabin, x: world.cabin.position.x, z: world.cabin.position.z, scale: 1.6, width: 3.6, fade: 1 },
+    ];
     this.colliders = world.colliders;
 
     const particleTex = radialTexture(scene, "soft");
-    this.fire = new Campfire(scene, this.terrain, CAMP.x, CAMP.z, particleTex);
-    this.colliders.push({ x: CAMP.x, z: CAMP.z, r: 0.75 });
+    this.fires = [
+      new Campfire(scene, this.terrain, CAMP.x, CAMP.z, particleTex),
+      new Campfire(scene, this.terrain, CABIN_FIRE.x, CABIN_FIRE.z, particleTex, 0), // éteint : à Henri d'y apporter du bois
+    ];
+    for (const f of this.fires) this.colliders.push({ x: f.position.x, z: f.position.z, r: 0.75 });
     this.player = new Player(scene, this.terrain, 3.5, 2);
     this.prints = new Footprints(scene, this.terrain);
     this.snow = new Snow(scene, particleTex);
 
-    this.items = buildInteractables(
-      scene, this.terrain, this.trees, this.colliders, world.wreck, world.wreckCenter, this.fire.meshes,
-    );
+    this.items = buildInteractables(scene, this.terrain, world, this.fires);
     for (const i of this.items) for (const m of i.meshes) this.meshToItem.set(m, i);
 
     // Ombres : le soleil le jour, le feu la nuit. Jamais les deux en même temps.
@@ -142,11 +170,9 @@ export class Game {
     this.sunShadow.usePercentageCloserFiltering = true;
     this.sunShadow.bias = 0.001;
     this.sunShadow.normalBias = 0.02;
-    for (const m of [...world.casters, ...this.player.meshes]) this.sunShadow.addShadowCaster(m);
-    for (const m of world.casters) {
-      if (Vector3.Distance(m.position, this.fire.position) < 20) this.fire.shadow.addShadowCaster(m);
-    }
-    for (const m of this.player.meshes) this.fire.shadow.addShadowCaster(m);
+    this.fireLight = new FireLight(scene);
+    this.updateFireLight(0, 1);
+    this.updateShadowCasters();
 
     // Repère de destination au clic
     this.marker = MeshBuilder.CreateTorus("marker", { diameter: 0.6, thickness: 0.05, tessellation: 20 }, scene);
@@ -183,6 +209,45 @@ export class Game {
 
   // ---------------------------------------------------------------- sauvegarde
 
+  /** Le foyer le plus proche d'Henri : le seul qui compte pour lui, car les foyers sont loin les uns des autres. */
+  private get fire(): Campfire {
+    const d = (f: Campfire) => Math.hypot(f.position.x - this.player.position.x, f.position.z - this.player.position.z);
+    return this.fires.reduce((a, b) => (d(b) < d(a) ? b : a));
+  }
+
+  private updateFireLight(dt: number, daylight: number) {
+    const near = this.fire;
+    if (near !== this.litFire) {
+      this.litFire = near;
+      this.fireLight.moveTo(near, [
+        ...this.casters.filter((m) => Vector3.Distance(m.position, near.position) < 20),
+        ...this.player.meshes,
+      ]);
+    }
+    this.flicker += dt;
+    this.fireLight.update(near, this.flicker, daylight);
+  }
+
+  /** Refait la liste des ombres quand Henri a marché : tout le monde à la fois serait lent et flou. */
+  private updateShadowCasters() {
+    const p = this.player.position;
+    if (this.shadowCenter && Vector3.Distance(p, this.shadowCenter) < 6) return;
+    this.shadowCenter = p.clone();
+    this.sunShadow.getShadowMap()!.renderList = [
+      ...this.casters.filter((m) => Math.hypot(m.position.x - p.x, m.position.z - p.z) < SHADOW_DISTANCE),
+      ...this.player.meshes,
+    ];
+  }
+
+  private updateDiscoveries() {
+    const { x, z } = this.player.position;
+    for (const place of PLACES) {
+      if (this.found.has(place.id) || !place.near(x, z)) continue;
+      this.found.add(place.id);
+      this.hud.say(place.text);
+    }
+  }
+
   /** Un feu allumé assez proche pour réchauffer Henri : c'est là que la partie s'enregistre. */
   private updateSave(dt: number) {
     this.saveIn -= dt;
@@ -212,12 +277,14 @@ export class Game {
       player: { x: this.player.position.x, z: this.player.position.z },
       gauges: { warmth: s.warmth, food: s.food, energy: s.energy, health: s.health },
       inventory: { ...s.inventory },
-      fuel: this.fire.fuel,
+      fuels: this.fires.map((f) => f.fuel),
+      lastFire: this.lastFire,
       torchHours: this.torch.hoursLeft,
       items: this.items.map(({ available, respawnAt }) => ({ available, respawnAt })),
       packGoneNight: packGone ? this.nightSpawned : -1,
       metWolves: this.metWolves,
       bitten: this.bitten,
+      found: [...this.found],
     };
   }
 
@@ -233,7 +300,9 @@ export class Game {
     this.cam.snapTo(this.player.position);
     Object.assign(this.survival, d.gauges);
     Object.assign(this.survival.inventory, d.inventory);
-    this.fire.fuel = d.fuel;
+    this.fires.forEach((f, i) => (f.fuel = d.fuels[i]));
+    this.lastFire = d.lastFire;
+    this.found = new Set(d.found);
     if (d.torchHours > 0) this.torch.ignite(d.torchHours);
     this.items.forEach((item, i) => {
       Object.assign(item, d.items[i]);
@@ -268,10 +337,11 @@ export class Game {
     const speed = this.sleeping ? SLEEP_SPEED : this.fast ? 10 : 1;
     const gameHours = running ? (dt * speed * 24) / this.dayNight.secondsPerDay : 0;
     this.dayNight.addHours(gameHours);
-    const env = this.dayNight.update(this.cam.radius);
+    const env = this.dayNight.update(this.cam.radius, this.player.position);
 
     this.dayNight.sun.shadowEnabled = env.sunUp && env.daylight > 0.5;
-    this.fire.light.shadowEnabled = !this.dayNight.sun.shadowEnabled && this.fire.strength > 0;
+    this.updateShadowCasters();
+    this.fireLight.light.shadowEnabled = !this.dayNight.sun.shadowEnabled && this.fire.strength > 0;
 
     let moved = 0;
     if (running && !this.sleeping) {
@@ -279,10 +349,12 @@ export class Game {
       moved = this.player.update(dt, this.keyboardDirection(), this.colliders, speedFactor);
       this.prints.advance(this.player.position.x, this.player.position.z, this.player.facing, moved);
       this.checkPendingInteraction();
+      this.updateDiscoveries();
     }
 
     if (running) {
-      this.fire.burn(gameHours);
+      for (const f of this.fires) f.burn(gameHours);
+      if (this.fire.heatAt(this.player.position) > 0) this.lastFire = this.fires.indexOf(this.fire);
       this.updateWolves(dt, env.daylight);
       if (this.torch.update(dt, gameHours, env.daylight)) this.hud.say("La torche s'éteint.");
       this.survival.update(gameHours, {
@@ -299,7 +371,8 @@ export class Game {
     }
 
     this.cam.update(dt, this.player.position);
-    this.fire.update(dt, env.daylight);
+    for (const f of this.fires) f.update();
+    this.updateFireLight(dt, env.daylight);
     this.flare.update(dt);
     const fireDist = Vector3.Distance(this.player.position, this.fire.position);
     this.sound.update(dt, this.fire.strength * clamp(1 - fireDist / 12, 0, 1), 1 - env.daylight);
@@ -360,6 +433,9 @@ export class Game {
         if (wasOut) this.hud.say("Le feu repart.");
         break;
       }
+      case "cabin":
+        this.hud.reply("Henri frappe. Personne ne répond, et la porte est verrouillée.");
+        break;
     }
   }
 
@@ -438,10 +514,11 @@ export class Game {
     this.dead = false;
     this.survival.reset();
     this.warned.clear();
-    this.fire.fuel = Math.max(this.fire.fuel, 40);
+    const fire = this.fires[this.lastFire];
+    fire.fuel = Math.max(fire.fuel, 40);
     this.scaredUntil = this.now + 1;
     this.pack.scareAll();
-    this.player.teleport(CAMP.x + 2.2, CAMP.z + 1.2);
+    this.player.teleport(fire.position.x + 2.2, fire.position.z + 1.2);
     this.hud.setDead(false);
     this.hud.say("Henri reprend ses esprits près du feu.");
   }
@@ -608,7 +685,7 @@ export class Game {
     const s = this.survival;
     this.hud.setGauges({ warmth: s.warmth, food: s.food, energy: s.energy, health: s.health });
     this.hud.setInventory(s.inventory, this.torch.hoursLeft * 60);
-    const nearFire = Math.hypot(this.player.position.x - CAMP.x, this.player.position.z - CAMP.z) < 8;
+    const nearFire = Vector3.Distance(this.player.position, this.fire.position) < 8;
     this.hud.setFireFuel(this.fire.fuel, nearFire && this.started);
     this.hud.setSleeping(this.sleeping, this.dayNight.clock);
     this.hud.setPrompt(this.started && !this.sleeping && !this.dead ? this.promptText() : null);
@@ -635,6 +712,8 @@ export class Game {
         return `${F} : cueillir des cynorhodons`;
       case "wreck":
         return `${F} : fouiller l'épave`;
+      case "cabin":
+        return `${F} : frapper à la porte`;
       case "fire": {
         // Ne proposer que ce qui marchera vraiment
         const wood = this.survival.inventory.wood > 0;
@@ -808,14 +887,14 @@ export class Game {
     const f = this.cam.forwardXZ();
     const p = this.player.position;
     const k = Math.min(1, dt * 8);
-    for (const t of this.trees) {
+    for (const t of this.occluders) {
       const dx = t.x - p.x;
       const dz = t.z - p.z;
       let target = 1;
       if (Math.abs(dx) < 10 && Math.abs(dz) < 10) {
         const along = -(dx * f.x + dz * f.z); // > 0 : l'arbre est entre le joueur et la caméra
         const lateral = Math.abs(dx * f.z - dz * f.x);
-        if (along > -0.3 && along < 6 * t.scale && lateral < 1.4 * t.scale) target = 0.3;
+        if (along > -0.3 && along < 6 * t.scale && lateral < (t.width ?? 1.4 * t.scale)) target = 0.3;
       }
       if (Math.abs(target - t.fade) > 0.001) {
         t.fade += (target - t.fade) * k;

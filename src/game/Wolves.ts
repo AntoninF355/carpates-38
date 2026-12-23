@@ -1,5 +1,5 @@
 import { AbstractMesh, Color3, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
-import { Terrain, WALK_RADIUS } from "./terrain";
+import { keepInWorld, Terrain, worldEdge } from "./terrain";
 import { clamp, lowPoly, mergeParts } from "./util";
 import type { Collider } from "./world";
 
@@ -15,8 +15,8 @@ const ATTACK_PAUSE = 10;
 const LOW_FIRE_APPROACH = 2.5;
 /** Place qu'occupe un loup pour les autres : un corps mesure 2 unités, museau compris. */
 const WOLF_RADIUS = 1.85;
-/** Les loups en fuite ne vont pas plus loin : au-delà, le relief s'arrête. */
-const FLEE_LIMIT = 60;
+/** Les loups en fuite ne sortent pas plus loin de la zone praticable : au-delà, le relief s'arrête. */
+const FLEE_LIMIT = 20;
 /** Une meute n'apparaît jamais plus près d'Henri. */
 const MIN_SPAWN_DISTANCE = 20;
 export const BITE_DAMAGE = 12;
@@ -157,10 +157,10 @@ export class Wolf {
     switch (this.state) {
       case "flee": {
         const away = dist > 0.01 ? toPlayer.scale(-1 / dist) : new Vector3(1, 0, 0);
-        const r = Math.hypot(p.x, p.z);
-        if (r > FLEE_LIMIT - 2) {
+        const edge = worldEdge(p.x, p.z);
+        if (edge.distance > FLEE_LIMIT - 2) {
           // Au bord du monde, il file le long de la crête au lieu de buter contre la limite.
-          const along = new Vector3(-p.z / r, 0, p.x / r);
+          const along = new Vector3(-edge.nz, 0, edge.nx);
           target = p.add(along.scale(Vector3.Dot(along, away) >= 0 ? 5 : -5));
         } else target = p.add(away.scale(5));
         speed = FLEE_SPEED;
@@ -343,12 +343,7 @@ export class Wolf {
       }
     }
     // Les loups peuvent rôder un peu au-delà de la zone praticable, sauf quand ils fuient.
-    const limit = this.state === "flee" ? FLEE_LIMIT : WALK_RADIUS + 6;
-    const r = Math.hypot(p.x, p.z);
-    if (r > limit) {
-      p.x *= limit / r;
-      p.z *= limit / r;
-    }
+    keepInWorld(p, this.state === "flee" ? FLEE_LIMIT : 6);
   }
 
   private sync() {
@@ -398,26 +393,21 @@ export class WolfPack {
 
   spawn(count: number, player: Vector3, fire: Vector3, fireRadius: number): Vector3 {
     let angle = Math.random() * Math.PI * 2;
-    let cx = 0;
-    let cz = 0;
+    const c = { x: 0, z: 0 };
     for (let tries = 0; tries < 20; tries++) {
-      cx = player.x + Math.cos(angle) * 24;
-      cz = player.z + Math.sin(angle) * 24;
-      const r = Math.hypot(cx, cz);
-      if (r > WALK_RADIUS + 5) {
-        cx *= (WALK_RADIUS + 5) / r;
-        cz *= (WALK_RADIUS + 5) / r;
-      }
-      const farFromFire = Math.hypot(cx - fire.x, cz - fire.z) > fireRadius + 4;
-      if (farFromFire && Math.hypot(cx - player.x, cz - player.z) > MIN_SPAWN_DISTANCE) break;
+      c.x = player.x + Math.cos(angle) * 24;
+      c.z = player.z + Math.sin(angle) * 24;
+      keepInWorld(c, 5);
+      const farFromFire = Math.hypot(c.x - fire.x, c.z - fire.z) > fireRadius + 4;
+      if (farFromFire && Math.hypot(c.x - player.x, c.z - player.z) > MIN_SPAWN_DISTANCE) break;
       angle += 0.7;
     }
     for (let i = 0; i < count; i++) {
-      const x = cx + (Math.random() - 0.5) * 4;
-      const z = cz + (Math.random() - 0.5) * 4;
+      const x = c.x + (Math.random() - 0.5) * 4;
+      const z = c.z + (Math.random() - 0.5) * 4;
       this.wolves.push(new Wolf(this.scene, this.template, this.eyesTemplate, this.terrain, x, z, player));
     }
-    return new Vector3(cx, 0, cz);
+    return new Vector3(c.x, 0, c.z);
   }
 
   update(dt: number, ctx: PackContext, colliders: Collider[], ev: PackEvents, darkness: number) {

@@ -2,7 +2,9 @@ import { Matrix, Vector3 } from "@babylonjs/core";
 import type { SoundName } from "../audio/Sound";
 import type { Game } from "../game/Game";
 import type { InteractKind } from "../game/Interactables";
+import { CABIN_DOOR } from "../game/cabin";
 import type { Gauge, Inventory } from "../game/Survival";
+import { TRAIL, worldEdge } from "../game/terrain";
 
 /**
  * API de débogage, exposée sur `window.playtest` en développement et en mode test seulement.
@@ -65,6 +67,9 @@ export function installPlaytestApi(game: Game) {
           x: fire.position.x, z: fire.position.z, fuel: fire.fuel, strength: fire.strength,
           heat: fire.heatAt(p.position), safeRadius: game["fireRadius"],
         },
+        /** Tous les foyers : le camp, puis la cabane. `fire` est le plus proche d'Henri. */
+        fires: game["fires"].map((f) => ({ x: f.position.x, z: f.position.z, fuel: f.fuel })),
+        lastFire: game["lastFire"],
         torch: { lit: torch.lit, hoursLeft: torch.hoursLeft },
         flareActive: game["flare"].active,
         audioReady: game.sound.ready,
@@ -99,6 +104,14 @@ export function installPlaytestApi(game: Game) {
         }
       }
       throw new Error(`Aucun endroit dégagé sur ${clearance} unités`);
+    },
+
+    /** Repères de la zone 2 : le sentier, la porte de la cabane, et la distance au bord du monde (négative à l'intérieur). */
+    forest() {
+      return { trail: TRAIL.map((p) => ({ ...p })), door: { ...CABIN_DOOR } };
+    },
+    edgeDistance(x: number, z: number) {
+      return worldEdge(x, z).distance;
     },
 
     /** Obstacles (troncs, rochers, épave, feu). */

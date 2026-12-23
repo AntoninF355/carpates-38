@@ -47,12 +47,13 @@ export class DayNight {
     return `Jour ${this.day} · ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   }
 
-  update(cameraRadius: number) {
+  /** `center` : le soleil suit Henri, pour que les ombres couvrent toujours ce qui l'entoure. */
+  update(cameraRadius: number, center: Vector3) {
     const angle = ((this.time - 6) / 12) * Math.PI; // 0 à 6 h, π/2 à midi, π à 18 h
     const sinE = Math.sin(angle);
     const sunPos = new Vector3(Math.cos(angle), Math.max(sinE, 0.05) * 0.6, 0.7).normalize();
     this.sun.direction = sunPos.scale(-1);
-    this.sun.position = sunPos.scale(70);
+    this.sun.position = center.add(sunPos.scale(70));
 
     this.daylight = smoothstep(-0.15, 0.25, sinE);
     const dusk = sinE > -0.25 ? 1 - smoothstep(0, 0.35, Math.abs(sinE + 0.03)) : 0;

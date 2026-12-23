@@ -17,23 +17,61 @@ import { lowPoly, mergeParts } from "./util";
 /** Combustible brûlé par heure de jeu : un feu plein tient 14 h, une bûche 3 h 30. */
 export const BURN_PER_HOUR = 7;
 
-/** Feu de camp : la seule source de lumière (et d'ombres) la nuit. */
-export class Campfire {
+const BASE_INTENSITY = 2.4;
+
+/**
+ * La lumière du feu et ses ombres. Une seule pour tous les foyers : elle se tient au plus proche d'Henri.
+ * Une lumière par foyer, allumée tour à tour, ferait recompiler les matériaux à chaque changement.
+ */
+export class FireLight {
   readonly light: PointLight;
-  readonly shadow: ShadowGenerator;
+  private shadow: ShadowGenerator;
+
+  constructor(scene: Scene) {
+    this.light = new PointLight("fireLight", Vector3.Zero(), scene);
+    this.light.diffuse = new Color3(1, 0.58, 0.28);
+    this.light.specular = new Color3(0.2, 0.1, 0.03);
+    this.light.range = 17;
+    this.light.intensity = BASE_INTENSITY;
+    this.light.shadowMinZ = 0.1;
+    this.light.shadowMaxZ = 25;
+
+    this.shadow = new ShadowGenerator(1024, this.light);
+    this.shadow.usePoissonSampling = true;
+    this.shadow.bias = 0.004;
+  }
+
+  /** Déplace la lumière au foyer donné, avec les objets qui y projettent une ombre. */
+  moveTo(fire: Campfire, casters: AbstractMesh[]) {
+    this.light.position.set(fire.position.x, fire.position.y + 0.9, fire.position.z);
+    this.shadow.getShadowMap()!.renderList = casters;
+  }
+
+  /** daylight : 1 en plein jour, 0 la nuit. Le feu se voit à peine en plein jour. */
+  update(fire: Campfire, t: number, daylight: number) {
+    const s = fire.strength;
+    this.light.range = 8 + 9 * s;
+    const n = 0.6 * Math.sin(t * 9.1) + 0.3 * Math.sin(t * 23.7 + 1.2) + 0.2 * Math.sin(t * 4.3);
+    this.light.intensity = s > 0 ? BASE_INTENSITY * s * (1 - 0.8 * daylight) * (1 + 0.12 * n) + (Math.random() - 0.5) * 0.08 * s : 0;
+    this.light.position.x = fire.position.x + 0.05 * Math.sin(t * 7.3);
+    this.light.position.z = fire.position.z + 0.05 * Math.cos(t * 6.1);
+  }
+}
+
+/** Feu de camp : foyer, flammes et combustible. */
+export class Campfire {
   readonly position: Vector3;
   /** Maillages cliquables du feu. */
   readonly meshes: AbstractMesh[];
   /** Combustible, de 0 (éteint) à 100. */
-  fuel = 60;
-  private t = 0;
-  private base = 2.4;
+  fuel: number;
   private flames: ParticleSystem;
   private sparks: ParticleSystem;
   private emberMat: StandardMaterial;
   private burning = true;
 
-  constructor(scene: Scene, terrain: Terrain, x: number, z: number, tex: Texture) {
+  constructor(scene: Scene, terrain: Terrain, x: number, z: number, tex: Texture, fuel = 60) {
+    this.fuel = fuel;
     const y = terrain.heightAt(x, z);
     this.position = new Vector3(x, y, z);
 
@@ -67,18 +105,6 @@ export class Campfire {
     this.emberMat = emberMat;
     embers.isPickable = false;
     this.meshes = [ring, embers];
-
-    this.light = new PointLight("fireLight", new Vector3(x, y + 0.9, z), scene);
-    this.light.diffuse = new Color3(1, 0.58, 0.28);
-    this.light.specular = new Color3(0.2, 0.1, 0.03);
-    this.light.range = 17;
-    this.light.intensity = this.base;
-    this.light.shadowMinZ = 0.1;
-    this.light.shadowMaxZ = 25;
-
-    this.shadow = new ShadowGenerator(1024, this.light);
-    this.shadow.usePoissonSampling = true;
-    this.shadow.bias = 0.004;
 
     const flames = new ParticleSystem("flames", 400, scene);
     flames.particleTexture = tex;
@@ -158,10 +184,8 @@ export class Campfire {
     this.fuel = Math.max(0, this.fuel - BURN_PER_HOUR * hours);
   }
 
-  /** daylight : 1 en plein jour, 0 la nuit. Le feu se voit à peine en plein jour. */
-  update(dt: number, daylight: number) {
-    this.t += dt;
-    const t = this.t;
+  /** Flammes, étincelles et braises suivent la force du feu. */
+  update() {
     const s = this.strength;
     const lit = s > 0;
     if (lit !== this.burning) {
@@ -178,11 +202,5 @@ export class Campfire {
     this.flames.maxSize = 0.3 + 0.35 * s;
     this.sparks.emitRate = 12 * s;
     this.emberMat.emissiveColor.set(0.15 + 0.85 * s, 0.05 + 0.3 * s, 0.02 + 0.03 * s);
-    this.light.range = 8 + 9 * s;
-
-    const n = 0.6 * Math.sin(t * 9.1) + 0.3 * Math.sin(t * 23.7 + 1.2) + 0.2 * Math.sin(t * 4.3);
-    this.light.intensity = lit ? this.base * s * (1 - 0.8 * daylight) * (1 + 0.12 * n) + (Math.random() - 0.5) * 0.08 * s : 0;
-    this.light.position.x = this.position.x + 0.05 * Math.sin(t * 7.3);
-    this.light.position.z = this.position.z + 0.05 * Math.cos(t * 6.1);
   }
 }

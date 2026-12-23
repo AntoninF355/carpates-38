@@ -1,7 +1,7 @@
 import type { Gauge, Inventory } from "./Survival";
 
 /** À augmenter dès que le contenu enregistré ou la disposition des objets du monde change : les anciennes parties sont alors ignorées. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface SaveData {
   version: number;
@@ -10,7 +10,9 @@ export interface SaveData {
   player: { x: number; z: number };
   gauges: Record<Gauge, number>;
   inventory: Inventory;
-  fuel: number;
+  /** Combustible de chaque foyer, et rang du dernier où Henri s'est réchauffé. */
+  fuels: number[];
+  lastFire: number;
   torchHours: number;
   /** Objets du monde, dans l'ordre de leur création (toujours le même). */
   items: { available: boolean; respawnAt: number }[];
@@ -18,6 +20,8 @@ export interface SaveData {
   packGoneNight: number;
   metWolves: boolean;
   bitten: boolean;
+  /** Lieux déjà découverts : leur message ne s'affiche qu'une fois. */
+  found: string[];
 }
 
 const DB = "carpates-1938";

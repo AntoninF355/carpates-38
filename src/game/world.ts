@@ -1,6 +1,7 @@
 import { AbstractMesh, Mesh, MeshBuilder, Scene, TransformNode, Vector3 } from "@babylonjs/core";
-import { CAMP, Terrain, WALK_RADIUS } from "./terrain";
-import { lowPoly, mergeParts, mulberry32, vcMaterial } from "./util";
+import { buildCabin } from "./cabin";
+import { CAMP, CLEARING, distanceToTrail, FOREST, Terrain, TRAIL, WALK_RADIUS } from "./terrain";
+import { flatMaterial, lowPoly, mergeParts, mulberry32, vcMaterial } from "./util";
 
 export interface Collider {
   x: number;
@@ -13,6 +14,8 @@ export interface Tree {
   x: number;
   z: number;
   scale: number;
+  /** Demi-largeur qui cache Henri, si elle ne suit pas l'échelle (cabane). */
+  width?: number;
   /** Opacité actuelle (les arbres s'effacent quand ils cachent le joueur). */
   fade: number;
 }
@@ -20,7 +23,10 @@ export interface Tree {
 export const WRECK = { x: 10, z: -9 };
 
 export interface World {
+  /** Sapins du plateau. */
   trees: Tree[];
+  forestTrees: Tree[];
+  cabin: Mesh;
   colliders: Collider[];
   /** Objets qui projettent des ombres. */
   casters: AbstractMesh[];
@@ -29,7 +35,8 @@ export interface World {
   wreckCenter: Vector3;
 }
 
-function makeTreeTemplate(scene: Scene): Mesh {
+/** Un sapin ; ceux de la forêt noire sont plus sombres et portent moins de neige. */
+function makeTreeTemplate(scene: Scene, greens = ["#2b463b", "#2f4d40", "#335445"], snow = 1): Mesh {
   const parts: Mesh[] = [];
   const trunk = MeshBuilder.CreateCylinder(
     "trunk",
@@ -40,9 +47,9 @@ function makeTreeTemplate(scene: Scene): Mesh {
   parts.push(lowPoly(trunk, "#4a3526"));
 
   const tiers = [
-    { y: 1.0, h: 1.8, d: 2.6, c: "#2b463b" },
-    { y: 2.0, h: 1.6, d: 2.0, c: "#2f4d40" },
-    { y: 2.9, h: 1.3, d: 1.3, c: "#335445" },
+    { y: 1.0, h: 1.8, d: 2.6, c: greens[0] },
+    { y: 2.0, h: 1.6, d: 2.0, c: greens[1] },
+    { y: 2.9, h: 1.3, d: 1.3, c: greens[2] },
   ];
   for (const t of tiers) {
     const cone = MeshBuilder.CreateCylinder(
@@ -55,7 +62,7 @@ function makeTreeTemplate(scene: Scene): Mesh {
     // Bordure de neige posée sur chaque étage
     const rim = MeshBuilder.CreateCylinder(
       "rim",
-      { height: 0.18, diameterTop: t.d * 0.55, diameterBottom: t.d * 0.78, tessellation: 7 },
+      { height: 0.18, diameterTop: t.d * 0.55 * snow, diameterBottom: t.d * 0.78 * snow, tessellation: 7 },
       scene,
     );
     rim.position.y = t.y + t.h * 0.28;
@@ -178,5 +185,67 @@ export function buildWorld(scene: Scene, terrain: Terrain): World {
     casters.push(rock);
   }
 
-  return { trees, colliders, casters, wreck, wreckCenter };
+  const forestTrees = buildForest(scene, terrain, colliders, casters);
+  const cabin = buildCabin(scene, terrain, colliders);
+  casters.push(cabin);
+  buildTracks(scene, terrain);
+
+  return { trees, forestTrees, cabin, colliders, casters, wreck, wreckCenter };
+}
+
+/** La forêt noire : trois fois plus dense que le plateau, percée par le sentier et la clairière. */
+function buildForest(scene: Scene, terrain: Terrain, colliders: Collider[], casters: AbstractMesh[]): Tree[] {
+  const rng = mulberry32(1939);
+  const template = makeTreeTemplate(scene, ["#1b3029", "#1f362d", "#243d33"], 0.85);
+  const trees: Tree[] = [];
+  for (let attempt = 0; attempt < 8000 && trees.length < 250; attempt++) {
+    const x = FOREST.x + (rng() * 2 - 1) * (FOREST.r + 6);
+    const z = FOREST.z + (rng() * 2 - 1) * (FOREST.r + 6);
+    const scale = 1 + rng() * 0.7;
+    if (Math.hypot(x - FOREST.x, z - FOREST.z) > FOREST.r + 6) continue;
+    if (Math.hypot(x - CLEARING.x, z - CLEARING.z) < CLEARING.r || distanceToTrail(x, z) < 2.2) continue;
+    // Assez d'écart pour qu'Henri passe toujours entre deux troncs
+    if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.5)) continue;
+    const mesh = template.clone(`forestTree${trees.length}`);
+    mesh.setEnabled(true);
+    mesh.position.set(x, terrain.heightAt(x, z) - 0.1, z);
+    mesh.rotation.y = rng() * Math.PI * 2;
+    mesh.scaling.setAll(scale);
+    mesh.receiveShadows = true;
+    mesh.isPickable = false;
+    trees.push({ mesh, x, z, scale, fade: 1 });
+    colliders.push({ x, z, r: 0.45 * scale });
+    casters.push(mesh);
+  }
+  return trees;
+}
+
+/** Traces de raquettes le long du sentier : le seul repère pour trouver la forêt. */
+function buildTracks(scene: Scene, terrain: Terrain) {
+  const prints: Mesh[] = [];
+  let side = 1;
+  for (let i = 1; i < TRAIL.length; i++) {
+    const a = TRAIL[i - 1];
+    const b = TRAIL[i];
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const dx = (b.x - a.x) / length;
+    const dz = (b.z - a.z) / length;
+    for (let d = 0; d < length; d += 0.75) {
+      side = -side;
+      const x = a.x + dx * d + dz * 0.2 * side;
+      const z = a.z + dz * d - dx * 0.2 * side;
+      const m = MeshBuilder.CreateDisc("track", { radius: 0.16, tessellation: 8 }, scene);
+      m.rotation.set(Math.PI / 2, Math.atan2(dx, dz), 0);
+      m.scaling.y = 1.9;
+      m.position.set(x, terrain.heightAt(x, z) + 0.03, z);
+      prints.push(m);
+    }
+  }
+  const tracks = Mesh.MergeMeshes(prints, true)!;
+  tracks.name = "tracks";
+  const mat = flatMaterial(scene, "trackMat", "#75869f");
+  mat.backFaceCulling = false;
+  tracks.material = mat;
+  tracks.receiveShadows = true;
+  tracks.isPickable = false;
 }
