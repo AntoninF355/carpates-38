@@ -14,6 +14,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
   text-shadow: var(--halo); pointer-events: none;
 }
 #hud { top: 18px; left: 22px; font-size: 20px; letter-spacing: 0.05em; }
+#saved { font-size: 13px; margin-top: 6px; opacity: 0; }
+#saved.show { animation: saved 3s ease-out; }
+@keyframes saved { 0%, 100% { opacity: 0; } 15%, 70% { opacity: 0.8; } }
 /* Le bas de l'écran est une seule colonne : un texte qui passe à la ligne pousse les autres vers le haut. */
 #bottom { left: 22px; right: 22px; bottom: 16px; display: flex; flex-direction: column; align-items: center; }
 #hint { text-align: center; font-size: 13px; line-height: 16px; margin-top: 13px; }
@@ -26,6 +29,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
 #title h1 { font-weight: normal; font-size: 52px; letter-spacing: 0.22em; text-transform: uppercase; margin: 0; }
 #title .sub { opacity: 0.6; letter-spacing: 0.3em; text-transform: uppercase; font-size: 13px; }
 #title .start { margin-top: 48px; animation: pulse 2.4s ease-in-out infinite; }
+#title #new-game {
+  margin-top: 28px; padding: 8px 16px; background: none; border: 1px solid rgba(244, 239, 228, 0.4);
+  color: inherit; font: inherit; font-size: 14px; cursor: pointer;
+}
+#title #new-game:hover { border-color: #f4efe4; }
 @keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 
 /* Survie */

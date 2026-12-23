@@ -42,6 +42,7 @@ export class Hud {
   private current: Message | null = null;
   private waiting: Message[] = [];
   private gainEl = $("gain");
+  private savedEl = $("saved");
   private sleeping = false;
   private lastInv = "";
 
@@ -152,6 +153,13 @@ export class Hud {
     this.waiting = [];
     this.message.classList.remove("visible");
     this.deathEl.classList.toggle("visible", dead);
+  }
+
+  /** Mention discrète : la partie vient d'être enregistrée. */
+  saved() {
+    this.savedEl.classList.remove("show");
+    void this.savedEl.offsetWidth; // relance l'animation CSS
+    this.savedEl.classList.add("show");
   }
 
   /** Flash rouge quand Henri est mordu. */

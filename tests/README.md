@@ -11,6 +11,8 @@
 7. **Mourir et reprendre** au feu de camp.
 8. **Les sons** : crépitement, hurlement, grognement, morsure, fusée.
 
+D'autres fichiers couvrent l'IA des loups (09), l'équilibrage (10), l'interface (11) et la sauvegarde (12).
+
 Les entrées sont de vraies touches et de vrais clics. L'horloge du jeu est figée et avancée par les tests, et le hasard a une graine fixe. Le rendu consomme aussi du hasard : deux passages sont proches, pas identiques, et les seuils des tests gardent une marge.
 
 ## L'API `window.playtest`

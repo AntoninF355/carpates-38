@@ -79,8 +79,8 @@ export class Torch {
     return this.hoursLeft > 0;
   }
 
-  ignite() {
-    this.hoursLeft = TORCH_HOURS;
+  ignite(hours = TORCH_HOURS) {
+    this.hoursLeft = hours;
     this.setVisible(true);
   }
 
