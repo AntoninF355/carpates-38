@@ -16,7 +16,7 @@ export class GameDriver {
     page.on("console", (m) => m.type() === "error" && this.errors.push(m.text()));
   }
 
-  /** Ouvre le jeu avec un hasard reproductible, clique sur l'écran titre et fige l'horloge. */
+  /** Ouvre une nouvelle partie avec un hasard reproductible, clique sur l'écran titre et fige l'horloge. */
   async open(seed = 1) {
     await this.page.addInitScript((s) => {
       let a = s * 0x9e3779b9;
@@ -27,11 +27,20 @@ export class GameDriver {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     }, seed);
+    await this.load();
+    const newGame = this.page.locator("#new-game");
+    if (await newGame.isVisible()) {
+      await newGame.click();
+      await newGame.click();
+    } else await this.page.locator("#title").click();
+    await expect(this.page.locator("#title")).toHaveClass(/hidden/);
+  }
+
+  /** Charge la page (comme après une fermeture du navigateur) et s'arrête à l'écran titre. */
+  async load() {
     await this.page.goto("/");
     await this.page.waitForFunction(() => !!window.playtest);
     await this.page.evaluate(() => window.playtest.pause());
-    await this.page.locator("#title").click();
-    await expect(this.page.locator("#title")).toHaveClass(/hidden/);
   }
 
   call<T>(fn: (p: PlaytestApi) => T): Promise<T>;

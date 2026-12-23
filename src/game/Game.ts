@@ -20,6 +20,7 @@ import { Footprints } from "./Footprints";
 import { buildInteractables, type Interactable } from "./Interactables";
 import { IsoCamera } from "./IsoCamera";
 import { Player } from "./Player";
+import { SAVE_VERSION, type SaveData } from "./Save";
 import { Snow } from "./Snow";
 import { MAX_WOOD, Survival, type Gauge } from "./Survival";
 import { CAMP, Terrain } from "./terrain";
@@ -38,6 +39,10 @@ const MOVE_KEYS: Record<string, [number, number]> = {
 /** Un petit objet (fagot, églantier) se clique aussi juste à côté, à cette distance en pixels. */
 const CLICK_MARGIN = 16;
 const HIGHLIGHT = new Color3(1, 0.45, 0.05);
+
+/** Près du feu, la partie s'enregistre toutes les SAVE_EVERY secondes ; on ne l'affiche pas plus souvent que SAVE_NOTICE. */
+const SAVE_EVERY = 10;
+const SAVE_NOTICE = 45;
 
 const SLEEP_SPEED = 40; // le temps passe 40 fois plus vite pendant le sommeil
 /** De la plus grave à la moins grave : c'est l'ordre d'affichage quand plusieurs alertes tombent ensemble. */
@@ -94,12 +99,22 @@ export class Game {
   private metWolves = false;
   private bitten = false;
 
+  /** Secondes avant la prochaine sauvegarde, et avant de pouvoir l'afficher de nouveau. */
+  private saveIn = 0;
+  private noticeIn = 0;
+  private saveFailed = false;
+
   private clockEl = document.getElementById("clock")!;
   private vignetteEl = document.getElementById("vignette")!;
   private lastClock = "";
   private keyLabel = (_code: string, fallback: string) => fallback;
 
-  constructor(engine: AbstractEngine, private canvas: HTMLCanvasElement) {
+  constructor(
+    engine: AbstractEngine,
+    private canvas: HTMLCanvasElement,
+    /** Enregistre la partie ; renvoie false en cas d'échec. */
+    private onSave: (data: SaveData) => Promise<boolean>,
+  ) {
     const scene = (this.scene = new Scene(engine));
     scene.skipPointerMovePicking = true;
 
@@ -153,11 +168,80 @@ export class Game {
     document.getElementById("death")!.addEventListener("click", () => this.respawn());
   }
 
-  start() {
+  /** Commence une partie, ou reprend celle qui est donnée. */
+  start(save: SaveData | null = null) {
+    if (save) this.restore(save);
     this.started = true;
     this.sound.unlock();
     this.canvas.focus();
-    this.hud.say("Le blizzard s'est calmé. Il faudra garder ce feu en vie toute la nuit.", 6);
+    if (save) this.hud.say("Henri reprend ses esprits près du feu.");
+    else {
+      this.hud.say("Le blizzard s'est calmé. Il faudra garder ce feu en vie toute la nuit.", 6);
+      this.save();
+    }
+  }
+
+  // ---------------------------------------------------------------- sauvegarde
+
+  /** Un feu allumé assez proche pour réchauffer Henri : c'est là que la partie s'enregistre. */
+  private updateSave(dt: number) {
+    this.saveIn -= dt;
+    this.noticeIn -= dt;
+    if (this.saveIn > 0 || this.sleeping || this.survival.dead || this.fire.heatAt(this.player.position) <= 0) return;
+    this.save();
+  }
+
+  private save() {
+    this.saveIn = SAVE_EVERY;
+    const notice = this.noticeIn <= 0;
+    if (notice) this.noticeIn = SAVE_NOTICE;
+    void this.onSave(this.snapshot()).then((ok) => {
+      if (ok && notice) this.hud.saved();
+      if (!ok && !this.saveFailed) this.hud.say("Ce navigateur refuse d'enregistrer la partie.", 6);
+      this.saveFailed = !ok;
+    });
+  }
+
+  private snapshot(): SaveData {
+    const s = this.survival;
+    const packGone = !this.pack.active || this.pack.wolves.every((w) => w.state === "flee");
+    return {
+      version: SAVE_VERSION,
+      day: this.dayNight.day,
+      time: this.dayNight.time,
+      player: { x: this.player.position.x, z: this.player.position.z },
+      gauges: { warmth: s.warmth, food: s.food, energy: s.energy, health: s.health },
+      inventory: { ...s.inventory },
+      fuel: this.fire.fuel,
+      torchHours: this.torch.hoursLeft,
+      items: this.items.map(({ available, respawnAt }) => ({ available, respawnAt })),
+      packGoneNight: packGone ? this.nightSpawned : -1,
+      metWolves: this.metWolves,
+      bitten: this.bitten,
+    };
+  }
+
+  /** Une partie enregistrée dans un monde aux objets différents ne peut pas être reprise. */
+  canRestore(d: SaveData) {
+    return d.items.length === this.items.length;
+  }
+
+  private restore(d: SaveData) {
+    this.dayNight.day = d.day;
+    this.dayNight.time = d.time;
+    this.player.teleport(d.player.x, d.player.z);
+    this.cam.snapTo(this.player.position);
+    Object.assign(this.survival, d.gauges);
+    Object.assign(this.survival.inventory, d.inventory);
+    this.fire.fuel = d.fuel;
+    if (d.torchHours > 0) this.torch.ignite(d.torchHours);
+    this.items.forEach((item, i) => {
+      Object.assign(item, d.items[i]);
+      this.showItem(item);
+    });
+    this.nightSpawned = d.packGoneNight;
+    this.metWolves = d.metWolves;
+    this.bitten = d.bitten;
   }
 
   onResize() {
@@ -211,6 +295,7 @@ export class Game {
       this.checkWarnings();
       this.respawnItems();
       if (this.survival.dead) this.die();
+      this.updateSave(dt);
     }
 
     this.cam.update(dt, this.player.position);
@@ -255,7 +340,7 @@ export class Game {
       case "bush":
         inv.berries += 3;
         this.sound.pickUp();
-        this.hide(item, 48, [item.meshes[0]]);
+        this.hide(item, 48);
         this.hud.say("Quelques cynorhodons gelés. Mieux que rien.");
         break;
       case "wreck":
@@ -285,10 +370,16 @@ export class Game {
   }
 
   /** Masque un objet ramassé ; il réapparaît après `hours` heures de jeu. */
-  private hide(item: Interactable, hours: number, meshes = item.meshes) {
+  private hide(item: Interactable, hours: number) {
     item.available = false;
     item.respawnAt = this.now + hours;
-    for (const m of meshes) m.setEnabled(false);
+    this.showItem(item);
+  }
+
+  /** Montre ou masque un objet selon sa disponibilité : un fagot disparaît, un églantier perd ses fruits, l'épave reste. */
+  private showItem(item: Interactable) {
+    // meshes[0] : le fagot, ou les fruits de l'églantier
+    if (item.kind === "wood" || item.kind === "bush") item.meshes[0].setEnabled(item.available);
   }
 
   private respawnItems() {
@@ -297,7 +388,7 @@ export class Game {
       const d = Math.hypot(i.position.x - this.player.position.x, i.position.z - this.player.position.z);
       if (d < 10) continue; // pas sous les yeux du joueur
       i.available = true;
-      for (const m of i.meshes) m.setEnabled(true);
+      this.showItem(i);
     }
   }
 
@@ -331,6 +422,7 @@ export class Game {
 
   private wake(message: string) {
     this.sleeping = false;
+    this.saveIn = 0; // la nuit passée est enregistrée tout de suite
     this.hud.say(message);
   }
 

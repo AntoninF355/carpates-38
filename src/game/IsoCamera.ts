@@ -40,6 +40,11 @@ export class IsoCamera {
     return d.normalize();
   }
 
+  /** Place la caméra sur un point sans transition. */
+  snapTo(p: Vector3) {
+    this.camera.target = p.add(new Vector3(0, 0.8, 0));
+  }
+
   update(dt: number, follow: Vector3) {
     const k = 1 - Math.exp(-dt * 6);
     this.camera.target = Vector3.Lerp(this.camera.target, follow.add(new Vector3(0, 0.8, 0)), k);

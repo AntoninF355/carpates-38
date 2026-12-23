@@ -153,7 +153,7 @@ export class Campfire {
     return true;
   }
 
-  /** Le feu consomme son combustible : un feu plein dure 10 heures, soit toute une nuit de sommeil. */
+  /** Le feu consomme son combustible : un feu plein dure 14 heures, soit toute une nuit. */
   burn(hours: number) {
     this.fuel = Math.max(0, this.fuel - BURN_PER_HOUR * hours);
   }
