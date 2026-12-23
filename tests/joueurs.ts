@@ -106,7 +106,8 @@ export function playDays(p: PlaytestApi, o: { profile: Profile; days: number; wo
     if (o.profile === "passif") {
       tick(0.5);
     } else if (isDay()) {
-      const firstEvening = p.state().time.day === start.day;
+      // Arrivé au crépuscule, le premier soir ne laisse que le temps du bois.
+      const firstEvening = p.state().time.day === start.day && start.hour >= 15;
       if (!firstEvening || careful) gather("wreck");
       eat();
       if (!firstEvening) for (let i = careless ? 1 : 2; i > 0; i--) gather("bush");

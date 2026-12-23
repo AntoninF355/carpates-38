@@ -14,6 +14,9 @@ import {
 import { Terrain } from "./terrain";
 import { lowPoly, mergeParts } from "./util";
 
+/** Combustible brûlé par heure de jeu : un feu plein tient 14 h, une bûche 3 h 30. */
+export const BURN_PER_HOUR = 7;
+
 /** Feu de camp : la seule source de lumière (et d'ombres) la nuit. */
 export class Campfire {
   readonly light: PointLight;
@@ -152,7 +155,7 @@ export class Campfire {
 
   /** Le feu consomme son combustible : un feu plein dure 10 heures, soit toute une nuit de sommeil. */
   burn(hours: number) {
-    this.fuel = Math.max(0, this.fuel - 10 * hours);
+    this.fuel = Math.max(0, this.fuel - BURN_PER_HOUR * hours);
   }
 
   /** daylight : 1 en plein jour, 0 la nuit. Le feu se voit à peine en plein jour. */
