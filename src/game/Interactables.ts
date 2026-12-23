@@ -1,9 +1,11 @@
 import { AbstractMesh, Mesh, MeshBuilder, Scene, Vector3 } from "@babylonjs/core";
-import { CAMP, Terrain } from "./terrain";
+import { CABIN_DOOR } from "./cabin";
+import type { Campfire } from "./Campfire";
+import { CLEARING, CAMP, Terrain, worldEdge } from "./terrain";
 import { lowPoly, mergeParts, mulberry32 } from "./util";
-import type { Collider, Tree } from "./world";
+import type { World } from "./world";
 
-export type InteractKind = "wood" | "bush" | "wreck" | "fire";
+export type InteractKind = "wood" | "bush" | "wreck" | "fire" | "cabin";
 
 export interface Interactable {
   kind: InteractKind;
@@ -66,11 +68,8 @@ function makeBush(scene: Scene, rng: () => number): { bush: Mesh; berries: Mesh 
 export function buildInteractables(
   scene: Scene,
   terrain: Terrain,
-  trees: Tree[],
-  colliders: Collider[],
-  wreck: Mesh,
-  wreckCenter: Vector3,
-  fireMeshes: AbstractMesh[],
+  { trees, forestTrees, colliders, wreck, wreckCenter, cabin }: World,
+  fires: Campfire[],
 ): Interactable[] {
   const rng = mulberry32(38);
   const items: Interactable[] = [];
@@ -120,8 +119,31 @@ export function buildInteractables(
   }
 
   items.push({ kind: "wreck", position: wreckCenter.clone(), reach: 4.8, meshes: [wreck], available: true, respawnAt: Infinity });
-  const fireY = terrain.heightAt(CAMP.x, CAMP.z);
-  items.push({ kind: "fire", position: new Vector3(CAMP.x, fireY, CAMP.z), reach: 2.0, meshes: fireMeshes, available: true, respawnAt: 0 });
+  for (const f of fires) {
+    items.push({ kind: "fire", position: f.position.clone(), reach: 2.0, meshes: f.meshes, available: true, respawnAt: 0 });
+  }
+  items.push({
+    kind: "cabin",
+    position: new Vector3(CABIN_DOOR.x, terrain.heightAt(CABIN_DOOR.x, CABIN_DOOR.z), CABIN_DOOR.z),
+    reach: 1.3, meshes: [cabin], available: true, respawnAt: 0,
+  });
+
+  // La forêt donne beaucoup de bois mort, dont un peu autour de la clairière
+  let sticks = 0;
+  for (let attempt = 0; attempt < 1500 && sticks < 30; attempt++) {
+    const t = forestTrees[Math.floor(rng() * forestTrees.length)];
+    const a = rng() * Math.PI * 2;
+    const d = 1.1 + rng() * 1.2;
+    const x = t.x + Math.sin(a) * d;
+    const z = t.z + Math.cos(a) * d;
+    if (sticks < 5 && Math.hypot(x - CLEARING.x, z - CLEARING.z) > CLEARING.r + 1) continue;
+    if (worldEdge(x, z).distance > -2 || blocked(x, z, 0.4)) continue;
+    const m = stick.clone(`forestWood${sticks++}`);
+    m.setEnabled(true);
+    m.position.set(x, terrain.heightAt(x, z) + 0.02, z);
+    m.rotation.y = rng() * Math.PI * 2;
+    items.push({ kind: "wood", position: m.position.clone(), reach: 1.3, meshes: [m], available: true, respawnAt: 0 });
+  }
 
   for (const i of items) for (const m of i.meshes) m.isPickable = true;
   return items;

@@ -1,5 +1,5 @@
 import { AbstractMesh, Mesh, MeshBuilder, Scene, TransformNode, Vector3 } from "@babylonjs/core";
-import { Terrain, WALK_RADIUS } from "./terrain";
+import { keepInWorld, Terrain } from "./terrain";
 import { lowPoly, mergeParts, vcMaterial } from "./util";
 import type { Collider } from "./world";
 
@@ -165,10 +165,6 @@ export class Player {
         p.z = c.z + (dz / d) * min;
       }
     }
-    const r = Math.hypot(p.x, p.z);
-    if (r > WALK_RADIUS) {
-      p.x *= WALK_RADIUS / r;
-      p.z *= WALK_RADIUS / r;
-    }
+    keepInWorld(p);
   }
 }
