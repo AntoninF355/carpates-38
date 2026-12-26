@@ -145,15 +145,16 @@ test.describe("17. Le prologue", () => {
     const r = await game.call((p) => {
       const lines = new Set<string>();
       let t = 0;
-      for (; p.flight() && t < 200; t += 0.5) {
+      for (; p.flight() && t < 250; t += 0.5) {
         p.fly(0.5);
         lines.add(p.texts().speech);
       }
       return { t, lines: [...lines].join("\n"), black: document.getElementById("black")!.textContent };
     });
-    expect(r.t).toBeGreaterThan(50);
-    expect(r.t).toBeLessThan(120);
+    expect(r.t).toBeGreaterThan(120);
+    expect(r.t).toBeLessThan(170);
     expect(r.lines).toContain("Un type en manteau gris");
+    expect(r.lines).toContain("Quoi qu'il arrive, la sacoche");
     expect(r.lines).toMatch(/Henri«\s*On la remet à l'aérodrome/);
     expect(r.black).toContain("Le blizzard les prit");
     await game.step(0.1);
@@ -163,6 +164,122 @@ test.describe("17. Le prologue", () => {
     await expect(game.page.locator("#black")).not.toHaveClass(/visible/);
     await expect(game.page.locator("#gauges")).toBeVisible();
     await expect(game.page.locator("#flight")).toBeHidden();
+  });
+
+  test("la tempête monte peu à peu, puis bouche la vue", async ({ game }) => {
+    await fly(game, 45);
+    expect(await flight(game)).toMatchObject({ front: 0, storm: null });
+    await fly(game, 27);
+    const far = await flight(game);
+    expect(far.front).toBeGreaterThan(0.1);
+    expect(far.view).toBeGreaterThan(5000);
+    await game.call((p) => p.storm("entrée"));
+    await fly(game, 5);
+    expect((await flight(game)).view).toBeLessThan(400);
+  });
+
+  test("les cadrans disent vrai par beau temps, puis se dérèglent un par un", async ({ game }) => {
+    const gap = async () => {
+      const f = await flight(game);
+      return { bank: Math.abs(f.readings.bank - f.bank), altitude: Math.abs(f.readings.altitude - f.altitude), heading: Math.abs(f.readings.heading - f.heading) };
+    };
+    await holdFor(game, "KeyD", 2);
+    expect(await gap()).toEqual({ bank: 0, altitude: 0, heading: 0 });
+    await game.call((p) => p.storm("horizon"));
+    await fly(game, 5);
+    const first = await gap();
+    expect(first.bank).toBeGreaterThan(0.3);
+    expect(first.altitude).toBeGreaterThan(200);
+    await game.call((p) => p.storm("boussole"));
+    await fly(game, 5);
+    expect((await gap()).heading).toBeLessThan(0.1); // au deuxième doute, la boussole dit encore vrai
+    await game.call((p) => p.storm("affolée"));
+    await fly(game, 3);
+    expect((await gap()).heading).toBeGreaterThan(2);
+  });
+
+  // Chaque doute : le geste qui suit Lucien, celui qui suit l'instrument, et ce que dit la trouée
+  for (const [doubt, lucien, other, right, wrong] of [
+    ["horizon", null, "KeyA", "On était droits", "Redresse"],
+    ["boussole", "KeyA", null, "Je me suis trompé", "Tu as bien fait"],
+    ["altimètre", "KeyS", null, "On passe", "TIRE"],
+  ] as const) {
+    test(`le doute « ${doubt} » : la réplique dépend de qui on croit, et on s'en sort toujours`, async ({ game }) => {
+      for (const [key, trusted, says] of [[lucien, true, right], [other, false, wrong]] as const) {
+        await game.call((p, d) => p.storm(d), doubt);
+        await fly(game, 0.1);
+        await expect(hint(game)).toContainText("Qui croire");
+        if (key) await game.page.keyboard.down(key);
+        await fly(game, 7.1);
+        if (key) await game.page.keyboard.up(key);
+        expect((await flight(game)).choices[doubt]).toBe(trusted);
+        await expect(game.speech()).toContainText(says);
+        await expect(hint(game)).toBeHidden();
+        if (doubt === "horizon") { // la trouée montre l'erreur : le cadran penche encore
+          const f = await flight(game);
+          expect(f.readings.bank - f.bank).toBeGreaterThan(0.3);
+        }
+        const lowest = await game.call((p) => {
+          let low = Infinity;
+          for (let i = 0; i < 40; i++) {
+            p.fly(0.1);
+            const f = p.flight()!;
+            low = Math.min(low, f.altitude - f.ground);
+          }
+          return low;
+        });
+        expect(lowest).toBeGreaterThan(44);
+      }
+    });
+  }
+
+  test("la crête : tirer la franchit, la vue bouchée cache les changements de lieu", async ({ game }) => {
+    const jumps = await game.call((p) => {
+      p.storm("mur");
+      const seen: number[] = [];
+      let before = p.flight()!;
+      while (p.flight() && !p.flight()!.crashed) {
+        p.fly(1 / 30);
+        const f = p.flight()!;
+        if (Math.hypot(f.x - before.x, f.z - before.z) > 20) seen.push(Math.max(before.view, f.view));
+        before = f;
+      }
+      return seen;
+    });
+    expect(jumps.length).toBe(4);
+    for (const view of jumps) expect(view).toBeLessThan(420);
+  });
+
+  test("la chute : le manche ne répond plus, et la fin est la même en tirant ou non", async ({ game }) => {
+    for (const pull of [false, true]) {
+      const r = await game.call((p, on) => {
+        window.dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: "KeyS" }));
+        p.storm("moteur");
+        p.fly(1);
+        const start = p.flight()!.grip;
+        let t = 1;
+        let early = Infinity;
+        for (; !p.flight()!.crashed && t < 30; t += 0.1) {
+          p.fly(0.1);
+          const f = p.flight()!;
+          if (!f.crashed) early = f.altitude - f.ground;
+        }
+        return { start, end: p.flight()!.grip, t, early, sounds: p.sounds("crash").length };
+      }, pull);
+      expect(r.start).toBeGreaterThan(0.8);
+      expect(r.end).toBe(0);
+      expect(r.t).toBeGreaterThan(14);
+      expect(r.t).toBeLessThan(16);
+      expect(r.early).toBeLessThan(40); // l'écran devient noir à hauteur des arbres
+      if (!pull) {
+        await fly(game, 0.1);
+        await expect(game.page.locator("#black")).toHaveClass(/visible/);
+        await fly(game, 8);
+        expect(await game.call((p) => p.flight())).toBeNull();
+        await game.load(); // on recommence, en tirant cette fois
+        await game.takeOff();
+      }
+    }
   });
 
   test("le bouton passe le prologue, et les touches de vol ne font pas agir Henri", async ({ game }) => {

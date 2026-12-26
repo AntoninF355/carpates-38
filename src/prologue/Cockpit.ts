@@ -1,8 +1,8 @@
 import {
   Color3, DynamicTexture, HemisphericLight, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3,
 } from "@babylonjs/core";
-import { lowPoly, mergeParts } from "../game/util";
-import type { Flight } from "./Flight";
+import { lowPoly, mergeParts, mulberry32 } from "../game/util";
+import type { Stick } from "./Flight";
 
 type V3 = [number, number, number];
 type Paint = (c: CanvasRenderingContext2D, size: number) => void;
@@ -13,6 +13,16 @@ const WOOD = "#4a3324";
 const FABRIC = "#c2ad80";
 const INK = "#e9e0c8";
 
+/** Ce que montrent les instruments ; dans la tempête, ce n'est plus la vérité. */
+export interface Readings {
+  speed: number;
+  altitude: number;
+  heading: number;
+  bank: number;
+  pitch: number;
+  rpm: number;
+}
+
 /** Le biplan d'Henri vu de l'intérieur ; l'œil du pilote est à l'origine, l'avant vers +z. */
 export class Cockpit {
   readonly root: TransformNode;
@@ -22,7 +32,10 @@ export class Cockpit {
   private propeller: TransformNode;
   private needles: Record<"speed" | "altitude" | "thousands" | "rpm", Mesh>;
   private compass: Mesh;
+  private cabin: HemisphericLight;
   private horizon: { card: Mesh; tex: DynamicTexture };
+  private satchel: TransformNode;
+  private frost: Mesh;
   private spin = 0;
 
   constructor(private scene: Scene) {
@@ -31,6 +44,8 @@ export class Cockpit {
     this.propeller = this.buildNose();
     this.wheel = this.buildWheel();
     this.lucien = this.buildLucien();
+    this.satchel = this.buildSatchel();
+    this.frost = this.buildFrost();
 
     const y = -0.415;
     const dial = (x: number, paint: Paint, r = 0.092) => this.dial(x, y, r, paint);
@@ -45,7 +60,7 @@ export class Cockpit {
     cabin.groundColor = Color3.FromHexString("#3a3a4c");
     cabin.intensity = 0.75;
     cabin.parent = this.root;
-    cabin.includedOnlyMeshes = this.root.getChildMeshes();
+    this.cabin = cabin;
 
     this.needles = {
       speed: this.needle(-0.45, y, 0.07),
@@ -53,18 +68,30 @@ export class Cockpit {
       thousands: this.needle(0, y, 0.045, 0.012),
       rpm: this.needle(0.45, y, 0.07),
     };
+    const meshes = this.root.getChildMeshes();
+    cabin.includedOnlyMeshes = meshes;
+    for (const m of meshes) m.renderingGroupId = 1; // toujours devant la neige, qui reste dehors
+  }
+
+  /** Givre sur la vitre, jour restant dans la cabine, et Lucien qui serre la sacoche : de 0 à 1. */
+  setStorm(frost: number, light: number, clutch: number) {
+    this.frost.setEnabled(frost > 0.01);
+    this.frost.material!.alpha = frost;
+    this.cabin.intensity = 0.75 * light;
+    this.satchel.position.y = -0.62 + 0.24 * clutch;
+    this.satchel.rotation.z = 0.12 - 0.3 * clutch;
   }
 
   /** `talking` : Lucien se tourne vers Henri quand il parle, et regarde devant sinon. */
-  update(dt: number, f: Flight, rpm: number, talking: boolean) {
+  update(dt: number, f: Readings, stick: Stick, power: number, talking: boolean) {
     this.lucien.rotation.y += ((talking ? 0.85 : 2.5) - this.lucien.rotation.y) * (1 - Math.exp(-dt * 5));
-    this.spin += dt * 47; // assez vite pour brouiller les pales
+    this.spin += dt * (7 + 40 * power); // assez vite pour brouiller les pales
     this.propeller.rotation.z = this.spin;
-    this.wheel.rotation.z = -f.stick.x * 0.9;
-    this.wheel.position.z = 0.72 - f.stick.y * 0.05;
+    this.wheel.rotation.z = -stick.x * 0.9;
+    this.wheel.position.z = 0.72 - stick.y * 0.05;
     const turn = (v: number, min: number, max: number) => -(-0.75 + 1.5 * ((v - min) / (max - min))) * Math.PI;
     this.needles.speed.rotation.z = turn(f.speed * 3.6, 0, 320);
-    this.needles.rpm.rotation.z = turn(rpm / 100, 0, 24);
+    this.needles.rpm.rotation.z = turn(f.rpm / 100, 0, 24);
     this.needles.altitude.rotation.z = (-f.altitude / 1000) * Math.PI * 2;
     this.needles.thousands.rotation.z = (-f.altitude / 10000) * Math.PI * 2;
     this.compass.rotation.z = f.heading + COURSE;
@@ -196,6 +223,61 @@ export class Cockpit {
     this.part(p, this.box(0.09, 0.016, 0.014), "#4d3524", [0, -0.078, -0.098]); // moustache
     this.join("tete", p, node);
     return node;
+  }
+
+  /** La sacoche scellée, sur les genoux de Lucien. */
+  private buildSatchel() {
+    const node = new TransformNode("sacoche", this.scene);
+    node.parent = this.root;
+    node.position.set(0.7, -0.62, 0.74);
+    node.rotation.set(-0.1, -0.55, 0.12);
+    const p: Mesh[] = [];
+    this.part(p, this.box(0.32, 0.22, 0.08), "#6b4023", [0, 0, 0]);
+    this.part(p, this.box(0.33, 0.12, 0.09), "#56321b", [0, 0.055, -0.004]);
+    this.part(p, this.box(0.04, 0.23, 0.095), "#3a2313", [-0.09, 0, -0.002]);
+    this.part(p, this.box(0.04, 0.23, 0.095), "#3a2313", [0.09, 0, -0.002]);
+    for (const x of [-0.045, 0, 0.045]) this.part(p, this.tube(0.032, 0.012, 7), "#a3281f", [x, -0.01, -0.05], [Math.PI / 2, 0, 0]);
+    this.join("sacoche", p, node);
+    return node;
+  }
+
+  /** Le givre part des bords de la vitre. */
+  private buildFrost() {
+    const pane = MeshBuilder.CreatePlane("givre", { width: 2.1, height: 1 }, this.scene);
+    pane.parent = this.root;
+    pane.position.set(0, 0.2, 1.16);
+    const w = 512;
+    const h = 256;
+    const tex = new DynamicTexture("givre", { width: w, height: h }, this.scene, true);
+    const c = tex.getContext() as unknown as CanvasRenderingContext2D;
+    const random = mulberry32(7);
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = "rgba(226,234,244,0.05)";
+    c.fillRect(0, 0, w, h);
+    for (let k = 0; k < 1500; k++) {
+      // Des éclats anguleux, serrés au bord et rares au centre
+      const x = random() * w;
+      const y = random() * h;
+      const edge = Math.max(Math.abs(x / w - 0.5), Math.abs(y / h - 0.5)) * 2;
+      if (random() > edge ** 3.2) continue;
+      const r = 6 + random() * 22 * edge;
+      const a = random() * 7;
+      c.fillStyle = `rgba(${225 + random() * 25},${233 + random() * 18},246,${0.12 + 0.3 * edge * random()})`;
+      c.beginPath();
+      for (const [d, q] of [[0, 1], [2.3, 0.7], [3.6, 0.9]]) c.lineTo(x + Math.cos(a + d) * r * q, y + Math.sin(a + d) * r * q);
+      c.fill();
+    }
+    tex.hasAlpha = true;
+    tex.update();
+    const m = new StandardMaterial("givre", this.scene);
+    m.diffuseTexture = tex;
+    m.useAlphaFromDiffuseTexture = true;
+    m.specularColor = Color3.Black();
+    m.fogEnabled = false;
+    m.disableDepthWrite = true;
+    pane.material = m;
+    pane.setEnabled(false);
+    return pane;
   }
 
   // ---------------------------------------------------------------- instruments

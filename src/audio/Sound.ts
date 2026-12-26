@@ -2,7 +2,7 @@
  * Sons générés en direct avec la Web Audio API : aucun fichier audio.
  * Le navigateur n'autorise le son qu'après une action du joueur : appeler unlock() au premier clic.
  */
-export type SoundName = "howl" | "growl" | "snarl" | "yelp" | "flare" | "crackle" | "pickUp" | "log";
+export type SoundName = "howl" | "growl" | "snarl" | "yelp" | "flare" | "crackle" | "pickUp" | "log" | "crash";
 
 export class Sound {
   /** Appelé à chaque son réellement joué (utilisé par les tests). */
@@ -167,8 +167,23 @@ export class Sound {
   setEngine(rpm: number, level: number) {
     if (!this.ctx || !this.engine) return;
     const t = this.ctx.currentTime;
-    this.engine.gain.gain.setTargetAtTime(0.3 * level, t, 0.6);
+    this.engine.gain.gain.setTargetAtTime(0.3 * level, t, level < 1 ? 0.05 : 0.6);
     for (const { o, ratio } of this.engine.tones) o.frequency.setTargetAtTime((rpm / 60) * 2 * ratio, t, 0.15);
+  }
+
+  /** Le blizzard autour de l'avion, de 0 à 1. */
+  setStorm(level: number) {
+    if (this.ctx) this.windGain.gain.setTargetAtTime(0.05 + 0.4 * level, this.ctx.currentTime, 0.5);
+  }
+
+  /** L'avion dans les arbres : des branches, un choc sourd, des débris. */
+  crash() {
+    if (!this.ctx) return;
+    this.onPlay?.("crash", 0, 1);
+    for (let i = 0; i < 6; i++) this.knock(i * 0.07, 700 + 350 * (i % 3), 0.09, 0.35);
+    this.knock(0.3, 90, 0.9, 1.6);
+    this.knock(0.34, 260, 0.5, 0.8);
+    for (let i = 0; i < 7; i++) this.knock(0.6 + i * 0.13, 1500 + 420 * (i % 4), 0.07, 0.18 - i * 0.02);
   }
 
   /** Le moteur s'éloigne et se tait. */
