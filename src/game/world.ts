@@ -1,5 +1,5 @@
 import { AbstractMesh, Mesh, MeshBuilder, Scene, TransformNode, Vector3 } from "@babylonjs/core";
-import { buildCabin } from "./cabin";
+import { Cabin } from "./cabin";
 import { CAMP, CLEARING, distanceToTrail, FOREST, Terrain, TRAIL, WALK_RADIUS } from "./terrain";
 import { flatMaterial, lowPoly, mergeParts, mulberry32, vcMaterial } from "./util";
 
@@ -10,7 +10,9 @@ export interface Collider {
 }
 
 export interface Tree {
-  mesh: Mesh;
+  mesh: AbstractMesh;
+  /** Autres maillages qui s'effacent avec lui (cabane). */
+  parts?: AbstractMesh[];
   x: number;
   z: number;
   scale: number;
@@ -26,7 +28,7 @@ export interface World {
   /** Sapins du plateau. */
   trees: Tree[];
   forestTrees: Tree[];
-  cabin: Mesh;
+  cabin: Cabin;
   colliders: Collider[];
   /** Objets qui projettent des ombres. */
   casters: AbstractMesh[];
@@ -186,8 +188,8 @@ export function buildWorld(scene: Scene, terrain: Terrain): World {
   }
 
   const forestTrees = buildForest(scene, terrain, colliders, casters);
-  const cabin = buildCabin(scene, terrain, colliders);
-  casters.push(cabin);
+  const cabin = new Cabin(scene, terrain, colliders);
+  casters.push(...cabin.meshes, cabin.table);
   buildTracks(scene, terrain);
 
   return { trees, forestTrees, cabin, colliders, casters, wreck, wreckCenter };

@@ -11,9 +11,10 @@ export class IsoCamera {
   private zoom = 13;
   private zoomTarget = 13;
   private alphaTarget: number;
+  private alpha: number;
 
   constructor(scene: Scene, private engine: AbstractEngine) {
-    this.alphaTarget = -Math.PI * 0.75;
+    this.alpha = this.alphaTarget = -Math.PI * 0.75;
     this.camera = new ArcRotateCamera("iso", this.alphaTarget, ISO_BETA, RADIUS, Vector3.Zero(), scene);
     this.camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
     this.camera.minZ = 1;
@@ -35,20 +36,26 @@ export class IsoCamera {
 
   /** Direction « vers l'avant » de l'écran, projetée au sol. */
   forwardXZ(): Vector3 {
-    const d = this.camera.target.subtract(this.camera.position);
-    d.y = 0;
-    return d.normalize();
+    return new Vector3(-Math.cos(this.alpha), 0, -Math.sin(this.alpha));
   }
 
   /** Place la caméra sur un point sans transition. */
   snapTo(p: Vector3) {
-    this.camera.target = p.add(new Vector3(0, 0.8, 0));
+    this.aim(p.add(new Vector3(0, 0.8, 0)));
+  }
+
+  /** Changer la cible fait recalculer à Babylon l'angle et la distance depuis l'ancienne position : on les rétablit. */
+  private aim(target: Vector3) {
+    this.camera.target = target;
+    this.camera.alpha = this.alpha;
+    this.camera.beta = ISO_BETA;
+    this.camera.radius = RADIUS;
   }
 
   update(dt: number, follow: Vector3) {
     const k = 1 - Math.exp(-dt * 6);
-    this.camera.target = Vector3.Lerp(this.camera.target, follow.add(new Vector3(0, 0.8, 0)), k);
-    this.camera.alpha += (this.alphaTarget - this.camera.alpha) * (1 - Math.exp(-dt * 8));
+    this.alpha += (this.alphaTarget - this.alpha) * (1 - Math.exp(-dt * 8));
+    this.aim(Vector3.Lerp(this.camera.target, follow.add(new Vector3(0, 0.8, 0)), k));
     this.zoom += (this.zoomTarget - this.zoom) * (1 - Math.exp(-dt * 8));
     this.updateOrtho();
   }
