@@ -13,6 +13,7 @@ export class Sound {
   private noise!: AudioBuffer;
   private windGain!: GainNode;
   private fireGain!: GainNode;
+  private engine: { gain: GainNode; tones: { o: OscillatorNode; ratio: number }[]; sources: AudioScheduledSourceNode[] } | null = null;
   private crackleTimer = 0;
   private fireLevel = 0;
 
@@ -129,6 +130,56 @@ export class Sound {
     send.gain.value = reverb;
     p.connect(send).connect(this.reverb);
     return g;
+  }
+
+  /** Moteur d'avion : un grondement au rythme des cylindres, et le souffle de l'hélice. */
+  startEngine() {
+    if (!this.ctx || this.engine) return;
+    const ctx = this.ctx;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+    gain.connect(this.master);
+    const low = ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 420;
+    low.connect(gain);
+    const tones = ([["sawtooth", 1, 0.3], ["square", 0.5, 0.22], ["sawtooth", 1.51, 0.1]] as const).map(([type, ratio, level]) => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      const g = ctx.createGain();
+      g.gain.value = level;
+      o.connect(g).connect(low);
+      o.start();
+      return { o, ratio };
+    });
+    const air = ctx.createBiquadFilter();
+    air.type = "bandpass";
+    air.frequency.value = 700;
+    air.Q.value = 0.5;
+    const airGain = ctx.createGain();
+    airGain.gain.value = 0.16;
+    const noise = this.loopNoise();
+    noise.connect(air).connect(airGain).connect(gain);
+    this.engine = { gain, tones, sources: [noise, ...tones.map((t) => t.o)] };
+  }
+
+  /** Régime du moteur en tours par minute, et volume de 0 à 1. */
+  setEngine(rpm: number, level: number) {
+    if (!this.ctx || !this.engine) return;
+    const t = this.ctx.currentTime;
+    this.engine.gain.gain.setTargetAtTime(0.3 * level, t, 0.6);
+    for (const { o, ratio } of this.engine.tones) o.frequency.setTargetAtTime((rpm / 60) * 2 * ratio, t, 0.15);
+  }
+
+  /** Le moteur s'éloigne et se tait. */
+  fadeEngine(seconds: number) {
+    if (!this.ctx || !this.engine) return;
+    const { gain, sources } = this.engine;
+    const t = this.ctx.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setTargetAtTime(0.0001, t, seconds / 4);
+    for (const s of sources) s.stop(t + seconds + 0.2);
+    this.engine = null;
   }
 
   /** Hurlement de loup : montée, tenue avec vibrato, descente. */

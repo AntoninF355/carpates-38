@@ -31,15 +31,17 @@ export function flatMaterial(scene: Scene, name: string, hex: string, specular =
   return m;
 }
 
-/** Matériau unique qui utilise les couleurs de sommets : un seul appel de dessin par objet. */
-let vertexColorMat: StandardMaterial | null = null;
+/** Matériau unique qui utilise les couleurs de sommets : un seul appel de dessin par objet. Un par scène. */
+const vertexColorMats = new WeakMap<Scene, StandardMaterial>();
 export function vcMaterial(scene: Scene) {
-  if (!vertexColorMat) {
-    vertexColorMat = new StandardMaterial("vertexColors", scene);
-    vertexColorMat.diffuseColor = Color3.White();
-    vertexColorMat.specularColor = Color3.Black();
+  let m = vertexColorMats.get(scene);
+  if (!m) {
+    m = new StandardMaterial("vertexColors", scene);
+    m.diffuseColor = Color3.White();
+    m.specularColor = Color3.Black();
+    vertexColorMats.set(scene, m);
   }
-  return vertexColorMat;
+  return m;
 }
 
 /** Facettes plates (look low-poly) et couleur unie appliquée aux sommets. */

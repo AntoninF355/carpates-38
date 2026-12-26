@@ -16,8 +16,21 @@ export class GameDriver {
     page.on("console", (m) => m.type() === "error" && this.errors.push(m.text()));
   }
 
-  /** Ouvre une nouvelle partie avec un hasard reproductible, clique sur l'écran titre et fige l'horloge. */
+  /** Ouvre une nouvelle partie avec un hasard reproductible, passe le prologue et fige l'horloge. */
   async open(seed = 1) {
+    await this.takeOff(seed);
+    await this.skipFlight();
+  }
+
+  /** Passe le prologue, comme un joueur pressé. */
+  async skipFlight() {
+    await this.page.waitForFunction(() => !!window.playtest.flight());
+    await this.page.keyboard.press("Enter");
+    await this.page.waitForFunction(() => window.playtest.state().started);
+  }
+
+  /** Commence une nouvelle partie et s'arrête au début du prologue. */
+  async takeOff(seed = 1) {
     await this.page.addInitScript((s) => {
       let a = s * 0x9e3779b9;
       Math.random = () => {

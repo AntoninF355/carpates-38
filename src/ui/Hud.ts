@@ -159,7 +159,7 @@ export class Hud {
   setSpeech(line: { name: string; text: string } | null, head?: Point, feet?: Point, henri?: Point) {
     const el = this.speechEl;
     el.classList.toggle("visible", line !== null);
-    if (!line || !head || !feet || !henri) {
+    if (!line || !head || !feet) {
       this.speechText = "";
       return;
     }
@@ -181,7 +181,7 @@ export class Hud {
     const top = (below: boolean) => (below ? feet.y + SPEECH_GAP : head.y - SPEECH_GAP - h);
     const fits = (below: boolean) => {
       const y = top(below);
-      const hidesHenri = henri.x > x - 15 && henri.x < x + w + 15 && henri.y < y + h && henri.y + (feet.y - head.y) > y;
+      const hidesHenri = !!henri && henri.x > x - 15 && henri.x < x + w + 15 && henri.y < y + h && henri.y + (feet.y - head.y) > y;
       return y >= SPEECH_TOP && y <= bottom && !hidesHenri;
     };
     // Elle ne change de côté que si l'autre est meilleur : pas de va-et-vient pendant la marche
