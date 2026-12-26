@@ -90,6 +90,26 @@ test.describe("17. Le prologue", () => {
     expect(Math.max(r.dive.turn, r.climb.turn)).toBeLessThan(1.2);
   });
 
+  test("le soleil se couche derrière les montagnes, jamais devant", async ({ game }) => {
+    const r = await game.call((p) => {
+      const hidden: { ground: number; sun: number }[] = [];
+      let seen = 0;
+      for (let z = 0; z < 6400; z += 200) {
+        for (const [x, altitude] of [[-1200, 1650], [0, 1350], [0, 2000], [1200, 1650]]) {
+          p.setFlight({ x, z, altitude, heading: 0 });
+          p.fly(1 / 30);
+          const s = p.towardSun()!;
+          if (s.sun !== null) seen++;
+          if (s.sun !== null && s.ground !== null) hidden.push({ ground: s.ground, sun: s.sun });
+        }
+      }
+      return { seen, farthest: Math.max(...hidden.map((h) => h.ground)), hidden: hidden.length, inFront: hidden.filter((h) => h.sun < h.ground).length };
+    });
+    expect(r.seen).toBeGreaterThan(90);
+    expect(r.farthest).toBeGreaterThan(4200); // sinon le test ne prouverait rien
+    expect(r.inFront).toBe(0);
+  });
+
   test("Lucien apprend les commandes : la consigne reste jusqu'à ce qu'elle soit suivie", async ({ game }) => {
     await fly(game, 11);
     await expect(hint(game)).toContainText("incliner à droite");

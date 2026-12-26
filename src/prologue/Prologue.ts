@@ -6,7 +6,7 @@ import { clamp } from "../game/util";
 import type { Hud } from "../ui/Hud";
 import { Cockpit } from "./Cockpit";
 import { Flight, type Stick } from "./Flight";
-import { HAZE, Landscape, SUN } from "./landscape";
+import { HAZE, Landscape, SKY_DISTANCE, SUN } from "./landscape";
 
 const STICK_KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], // on pousse le manche : l'avion pique
@@ -119,8 +119,8 @@ export class Prologue {
     this.camera = new UniversalCamera("pilote", Vector3.Zero(), scene);
     this.camera.parent = this.plane;
     this.camera.fov = FOV;
-    this.camera.minZ = 0.05;
-    this.camera.maxZ = 6000;
+    this.camera.minZ = 0.2; // les gants d'Henri sont à 40 cm ; plus près, le lointain manquerait de précision
+    this.camera.maxZ = SKY_DISTANCE * 1.1;
 
     document.body.classList.add("flying");
     this.hud.setBlack(OPENING);

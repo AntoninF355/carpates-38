@@ -103,9 +103,12 @@ function buildTile(scene: Scene): Mesh {
   return mesh;
 }
 
+/** Le ciel et le soleil sont plus loin que tout relief capable de les cacher : au-delà, les sommets ne dépassent plus la brume. */
+export const SKY_DISTANCE = 12000;
+
 /** Ciel du crépuscule : bleu en haut, orangé à l'horizon, plus clair autour du soleil. */
 function buildSky(scene: Scene): Mesh {
-  const sky = MeshBuilder.CreateSphere("ciel", { diameter: 9000, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
+  const sky = MeshBuilder.CreateSphere("ciel", { diameter: SKY_DISTANCE * 2, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
   const top = Color3.FromHexString("#263a68");
   const middle = Color3.FromHexString("#7484a8");
   const glow = Color3.FromHexString("#ffd9a0");
@@ -125,13 +128,13 @@ function buildSky(scene: Scene): Mesh {
   m.fogEnabled = false;
   sky.material = m;
 
-  const sun = MeshBuilder.CreateDisc("soleil", { radius: 95, tessellation: 24 }, scene);
+  const sun = MeshBuilder.CreateDisc("soleil", { radius: SKY_DISTANCE * 0.0217, tessellation: 24 }, scene);
   const sm = new StandardMaterial("soleil", scene);
   sm.disableLighting = true;
   sm.emissiveColor = Color3.FromHexString("#fff0cf");
   sm.fogEnabled = false;
   sun.material = sm;
-  sun.position = SUN.scale(4200);
+  sun.position = SUN.scale(SKY_DISTANCE * 0.96);
   sun.billboardMode = Mesh.BILLBOARDMODE_ALL;
   sun.parent = sky;
   return sky;

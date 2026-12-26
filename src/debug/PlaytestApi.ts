@@ -1,4 +1,4 @@
-import { Matrix, Vector3 } from "@babylonjs/core";
+import { Matrix, Ray, Vector3 } from "@babylonjs/core";
 import type { SoundName } from "../audio/Sound";
 import type { Game } from "../game/Game";
 import type { InteractKind } from "../game/Interactables";
@@ -7,7 +7,7 @@ import type { Stage } from "../game/Story";
 import type { Gauge, Inventory } from "../game/Survival";
 import { TRAIL, worldEdge } from "../game/terrain";
 import type { Prologue } from "../prologue/Prologue";
-import { groundAt } from "../prologue/landscape";
+import { groundAt, SUN } from "../prologue/landscape";
 
 /**
  * API de débogage, exposée sur `window.playtest` en développement et en mode test seulement.
@@ -167,6 +167,19 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
         step: p.step, x, z, altitude, heading, bank, pitch, speed, tooLow, drifting,
         ground: groundAt(x, z), hint: document.getElementById("flight-hint")!.textContent!,
       };
+    },
+    /** Dans la direction du soleil : distance du relief qui le cache (null s'il est dégagé) et distance du soleil. */
+    towardSun() {
+      const p = prologue();
+      if (!p) return null;
+      p.scene.updateTransformMatrix(true);
+      const ray = new Ray(new Vector3(p.flight.x, p.flight.altitude, p.flight.z), SUN, 50000);
+      const hit = (name: string) => {
+        for (const m of p.scene.meshes) if (m.name === name) m.computeWorldMatrix(true);
+        const r = p.scene.pickWithRay(ray, (m) => m.name === name);
+        return r?.hit ? r.distance : null;
+      };
+      return { ground: hit("relief"), sun: hit("soleil") };
     },
     /** Simule des secondes de vol ; s'arrête si le prologue se termine. */
     fly(seconds: number) {
