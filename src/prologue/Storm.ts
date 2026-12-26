@@ -111,6 +111,7 @@ export class Storm {
   }
   get line() {
     const b = this.beat;
+    if (b && b.view > 1000 && this.index > 3 && this.time < 1.1) return null; // on laisse d'abord la trouée s'ouvrir
     if (!b?.who || !b.text || this.time > b.seconds - 0.3) return null;
     return { name: b.who, text: typeof b.text === "string" ? b.text : b.text(this.followed) };
   }

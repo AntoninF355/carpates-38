@@ -82,7 +82,6 @@ export class Weather {
     this.snow.material = s;
     this.snow.alphaIndex = 2;
     this.snow.parent = plane;
-    this.snow.rotation.x = 0.1;
     this.snow.alwaysSelectAsActiveMesh = true;
     this.update(0, Vector3.Zero(), 60);
   }

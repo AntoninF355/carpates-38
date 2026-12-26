@@ -213,6 +213,7 @@ test.describe("17. Le prologue", () => {
         await fly(game, 7.1);
         if (key) await game.page.keyboard.up(key);
         expect((await flight(game)).choices[doubt]).toBe(trusted);
+        await fly(game, 1.2);
         await expect(game.speech()).toContainText(says);
         await expect(hint(game)).toBeHidden();
         if (doubt === "horizon") { // la trouée montre l'erreur : le cadran penche encore
