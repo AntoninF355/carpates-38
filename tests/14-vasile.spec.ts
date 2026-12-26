@@ -11,7 +11,7 @@ function followToCabin(game: GameDriver, from: readonly [number, number]) {
     for (; steps < 3000; steps++) {
       p.step(0.1);
       const { story } = p.state();
-      const m = document.getElementById("message")!.textContent!;
+      const m = Object.values(p.texts()).join("\n");
       if (messages.at(-1) !== m) messages.push(m);
       if (story.stage === "guide" && steps % 5 === 0) p.walkTo(story.vasile!.x + 2, story.vasile!.z);
       if (story.stage === "accueil") break;
@@ -73,7 +73,7 @@ test.describe("14. Vasile", () => {
         p.step(0.1);
         const { stage } = p.state().story;
         if (stages.at(-1) !== stage) stages.push(stage);
-        const m = document.getElementById("message")!.textContent!;
+        const m = Object.values(p.texts()).join("\n");
         if (m.includes("Je repasserai")) leaving = m;
         if (stage === "seul" && stages.length > 1) break;
       }
@@ -95,11 +95,11 @@ test.describe("14. Vasile", () => {
       p.setHour(14.95);
       p.teleport(4, 3);
       for (let i = 0; i < 600 && p.state().story.stage !== "guide"; i++) p.step(0.1);
-      p.step(10);
+      let message = "";
+      for (let i = 0; i < 100; i++) { p.step(0.1); message += p.texts().speech; }
       const a = p.state().story.vasile!;
       p.step(5);
       const b = p.state().story.vasile!;
-      const message = document.getElementById("message")!.textContent;
       p.walkTo(b.x + 2, b.z);
       p.step(8);
       const c = p.state().story.vasile!;
@@ -127,7 +127,7 @@ test.describe("14. Vasile", () => {
     await expect(game.prompt()).toBeHidden(); // une seule fois
     const said = await game.call((p) => {
       const out = new Set<string>();
-      for (let i = 0; i < 200; i++) { p.step(0.1); out.add(document.getElementById("message")!.textContent!); }
+      for (let i = 0; i < 200; i++) { p.step(0.1); out.add(Object.values(p.texts()).join("\n")); }
       return [...out].join("\n");
     });
     expect(said).toContain("Une sacoche scellée");

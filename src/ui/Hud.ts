@@ -24,6 +24,17 @@ interface Message {
   stillTrue?: () => boolean;
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Écart entre la bulle et le personnage, et marge au bord de l'écran, en pixels. */
+const SPEECH_GAP = 16;
+const SPEECH_MARGIN = 16;
+/** Hauteur occupée en haut de l'écran par l'heure et les jauges. */
+const SPEECH_TOP = 110;
+
 const $ = (id: string) => document.getElementById(id)!;
 
 /** Interface du jeu en HTML par-dessus le canevas. */
@@ -47,6 +58,11 @@ export class Hud {
   private blackEl = $("black");
   private fightEl = $("fight");
   private gripEl = $("grip");
+  private speechEl = $("speech");
+  private speechTail = this.speechEl.querySelector(".tail") as HTMLElement;
+  private bottomEl = $("bottom");
+  private speechText = "";
+  private speechBelow = false;
   private sleeping = false;
   private lastInv = "";
 
@@ -134,6 +150,49 @@ export class Hud {
     const next = this.waiting.shift();
     if (next) this.show(next);
     else this.message.classList.remove("visible");
+  }
+
+  /**
+   * La bulle de celui qui parle, à rappeler à chaque image pour qu'elle le suive ; null quand il se tait.
+   * Elle se place au-dessus de lui, ou en dessous si elle sort de l'écran ou cache Henri.
+   */
+  setSpeech(line: { name: string; text: string } | null, head?: Point, feet?: Point, henri?: Point) {
+    const el = this.speechEl;
+    el.classList.toggle("visible", line !== null);
+    if (!line || !head || !feet || !henri) {
+      this.speechText = "";
+      return;
+    }
+    if (line.text !== this.speechText) {
+      this.speechText = line.text;
+      this.speechBelow = false;
+      el.querySelector(".name")!.textContent = line.name;
+      const text = el.querySelector(".text")!;
+      text.textContent = `«\u00a0${line.text}\u00a0»`;
+      // Une fois le texte passé à la ligne, la bulle se resserre autour de lui
+      el.style.width = "";
+      el.style.width = `${Math.ceil(text.getBoundingClientRect().width) + 36}px`;
+    }
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const right = window.innerWidth - SPEECH_MARGIN - w;
+    const bottom = this.bottomEl.getBoundingClientRect().top - SPEECH_MARGIN - h;
+    const x = Math.max(SPEECH_MARGIN, Math.min(right, head.x - w / 2));
+    const top = (below: boolean) => (below ? feet.y + SPEECH_GAP : head.y - SPEECH_GAP - h);
+    const fits = (below: boolean) => {
+      const y = top(below);
+      const hidesHenri = henri.x > x - 15 && henri.x < x + w + 15 && henri.y < y + h && henri.y + (feet.y - head.y) > y;
+      return y >= SPEECH_TOP && y <= bottom && !hidesHenri;
+    };
+    // Elle ne change de côté que si l'autre est meilleur : pas de va-et-vient pendant la marche
+    if (!fits(this.speechBelow) && fits(!this.speechBelow)) this.speechBelow = !this.speechBelow;
+    const wanted = top(this.speechBelow);
+    const y = Math.max(SPEECH_TOP, Math.min(bottom, wanted));
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    el.classList.toggle("below", this.speechBelow);
+    // Au bord de l'écran, la pointe ne désignerait plus personne
+    el.classList.toggle("away", Math.abs(y - wanted) > 1 || head.x < x + 14 || head.x > x + w - 14);
+    this.speechTail.style.left = `${Math.round(head.x - x)}px`;
   }
 
   /** Petit texte qui s'élève au-dessus d'un point de l'écran : « +1 bois ». */

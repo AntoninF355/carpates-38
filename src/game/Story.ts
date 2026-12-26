@@ -79,14 +79,23 @@ const GRIP_START = 0.3;
 const GRIP_PRESS = 0.065;
 const GRIP_LOSS = 0.15;
 
-const vasile = (text: string) => `Vasile : « ${text} »`;
+/** Une phrase prononcée par un personnage : elle s'affiche dans une bulle au-dessus de lui. */
+export interface Speech {
+  name: string;
+  text: string;
+}
+/** Un texte simple est de la narration, affichée en bas de l'écran. */
+type Line = string | Speech;
+
+const vasile = (text: string): Speech => ({ name: "Vasile", text });
 
 export class Story {
   stage: Stage = "seul";
   visitDay = 1;
   readonly figure: Player;
 
-  private lines: string[] = [];
+  private lines: Line[] = [];
+  private spoken: { line: Speech; left: number } | null = null;
   private lineIn = 0;
   /** Heures passées à attendre Henri, et temps avant de recalculer le chemin. */
   private waited = 0;
@@ -133,6 +142,10 @@ export class Story {
   get fighting() {
     return this.stage === "lutte" && !this.fade;
   }
+  /** Ce que Vasile est en train de dire. */
+  get speech(): Speech | null {
+    return this.present && !this.fade ? (this.spoken?.line ?? null) : null;
+  }
   get blackText() {
     return this.fade?.text ?? null;
   }
@@ -152,6 +165,7 @@ export class Story {
   }
 
   restore(s: StorySave) {
+    this.spoken = null;
     this.visitDay = s.visitDay;
     this.searched = s.searched;
     this.figure.lie(false);
@@ -291,6 +305,7 @@ export class Story {
     this.stage = "fouille";
     this.clock = this.beat = this.drowsy = 0;
     this.lines = [];
+    this.spoken = null;
     this.host.wakeUp();
     henri.teleport(BUNK_SIDE.x, BUNK_SIDE.z);
     this.figure.teleport(SEARCH_PLACE.x, SEARCH_PLACE.z);
@@ -307,7 +322,7 @@ export class Story {
       [3, () => this.host.say("Vasile est penché sur ses affaires, la sacoche à la main.")],
       [6.2, () => {
         this.figure.lookAt(BUNK_SIDE);
-        this.host.say(vasile("Vous auriez dû dormir, l'aviateur."));
+        this.say(vasile("Vous auriez dû dormir, l'aviateur."));
       }],
       [8.6, () => (this.figure.moveTarget = this.host.henri.position.clone())],
     ];
@@ -315,6 +330,7 @@ export class Story {
     if (this.beat < beats.length || (distance > 0.95 && this.clock < 12)) return;
     this.figure.moveTarget = null;
     this.host.thump();
+    this.spoken = null; // la jauge de la lutte prend sa place
     this.host.say("Vasile se jette sur lui. Le couteau est dans sa poche !", 6);
     this.stage = "lutte";
     this.clock = 0;
@@ -509,16 +525,22 @@ export class Story {
   }
 
   /** Les répliques passent l'une après l'autre. */
-  private tell(...lines: string[]) {
+  private tell(...lines: Line[]) {
     this.lines.push(...lines);
   }
 
   private speak(dt: number, ready: boolean) {
     if (!ready) return; // rien ne se dit pendant qu'Henri dort
+    if (this.spoken && (this.spoken.left -= dt) <= 0) this.spoken = null;
     this.lineIn -= dt;
     if (this.lineIn > 0 || !this.lines.length) return;
-    this.host.say(this.lines.shift()!, LINE_TIME + 0.3);
+    this.say(this.lines.shift()!);
     this.lineIn = LINE_TIME;
+  }
+
+  private say(line: Line) {
+    if (typeof line === "string") this.host.say(line, LINE_TIME + 0.3);
+    else this.spoken = { line, left: LINE_TIME + 0.3 };
   }
 
   private show(visible: boolean) {

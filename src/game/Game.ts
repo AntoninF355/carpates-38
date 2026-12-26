@@ -803,6 +803,7 @@ export class Game {
     this.hud.setPrompt(this.started && !this.idle ? this.promptText() : null);
     this.hud.setDrowsy(this.inside && !this.sleeping && !this.dead ? this.story.drowsy : 0);
     this.hud.setBlack(this.story.blackText);
+    this.updateSpeech();
     this.hud.setFight(this.story.fighting ? this.story.grip : null, `${this.keyLabel("KeyF", "F")}, vite : atteindre le couteau`);
     this.hud.update(dt);
     this.updateHover();
@@ -868,6 +869,15 @@ export class Game {
   }
 
   /** Position à l'écran (pixels CSS) d'un point du monde, relevé de `height`. */
+  /** La bulle suit celui qui parle, sans cacher Henri. */
+  private updateSpeech() {
+    const line = this.started && !this.sleeping && !this.dead ? this.story.speech : null;
+    if (!line) return this.hud.setSpeech(null);
+    const p = this.story.figure.position;
+    this.scene.updateTransformMatrix(true); // la caméra vient de bouger : sans cela, la bulle a une image de retard
+    this.hud.setSpeech(line, this.toScreen(p, 1.9), this.toScreen(p), this.toScreen(this.player.position, 1.9));
+  }
+
   private toScreen(p: Vector3, height = 0) {
     const viewport = this.cam.camera.viewport.toGlobal(this.canvas.clientWidth, this.canvas.clientHeight);
     return Vector3.Project(p.add(new Vector3(0, height, 0)), Matrix.Identity(), this.scene.getTransformMatrix(), viewport);

@@ -147,6 +147,15 @@ export function installPlaytestApi(game: Game) {
       return game["colliders"].map((c) => ({ ...c }));
     },
 
+    /** Les textes à l'écran : l'indication ou la narration en bas, et la bulle de dialogue (vide si personne ne parle). */
+    texts() {
+      const bubble = document.getElementById("speech")!;
+      return {
+        message: document.getElementById("message")!.textContent!,
+        speech: bubble.classList.contains("visible") ? bubble.textContent! : "",
+      };
+    },
+
     sounds(name?: SoundName) {
       return sounds.filter((s) => !name || s.name === name);
     },
