@@ -81,6 +81,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
   100% { opacity: 0; transform: translate(-50%, calc(-100% - 34px)); }
 }
 
+/* Dialogues : une bulle près du personnage qui parle, à part des indications du jeu. */
+#speech {
+  position: fixed; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(310px, calc(100vw - 32px));
+  padding: 11px 16px 13px; background: rgba(10, 14, 24, 0.88); border: 1px solid rgba(244, 239, 228, 0.45);
+  font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.35; color: #f4efe4;
+  text-wrap: balance; visibility: hidden; opacity: 0; pointer-events: none;
+}
+#speech.visible { visibility: visible; opacity: 1; transition: opacity 0.25s; }
+#speech .name { display: block; margin-bottom: 3px; font-size: 15px; color: #e8b06a; }
+#speech .tail {
+  position: absolute; bottom: -9px; width: 16px; height: 16px; box-sizing: border-box; transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, transparent 50%, #0c101b 50%); border: solid rgba(244, 239, 228, 0.45); border-width: 0 1px 1px 0;
+}
+#speech.below .tail { bottom: auto; top: -9px; transform: translateX(-50%) rotate(225deg); }
+#speech.away .tail { display: none; }
+
 /* Loups */
 #hurt {
   position: fixed; inset: 0; pointer-events: none; opacity: 0;

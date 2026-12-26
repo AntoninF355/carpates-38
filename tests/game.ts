@@ -90,6 +90,10 @@ export class GameDriver {
   message() {
     return this.page.locator("#message");
   }
+  /** La bulle de dialogue. */
+  speech() {
+    return this.page.locator("#speech");
+  }
   prompt() {
     return this.page.locator("#prompt");
   }

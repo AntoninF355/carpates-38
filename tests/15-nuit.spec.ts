@@ -19,7 +19,7 @@ function until(game: GameDriver, stage: string, seconds = 200) {
     const seen = new Set<string>();
     for (let t = 0; t < max && p.state().story.stage !== want; t += 0.1) {
       p.step(0.1);
-      seen.add(document.getElementById("message")!.textContent!);
+      seen.add(Object.values(p.texts()).join("\n"));
     }
     return { stage: p.state().story.stage, seen: [...seen].join("\n") };
   }, [stage, seconds] as const);
@@ -163,7 +163,7 @@ test.describe("15. La première nuit", () => {
     await expect(game.page.locator("#inventory")).toContainText("Bois 6/12");
     const said = await game.call((p) => {
       const out = new Set<string>();
-      for (let i = 0; i < 150; i++) { p.step(0.1); out.add(document.getElementById("message")!.textContent!); }
+      for (let i = 0; i < 150; i++) { p.step(0.1); out.add(Object.values(p.texts()).join("\n")); }
       return [...out].join("\n");
     });
     expect(said).toContain("L'homme au manteau gris");
