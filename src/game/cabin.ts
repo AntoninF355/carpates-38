@@ -22,6 +22,15 @@ export const STOVE = at(0, 1.9);
 export const TABLE = at(2.5, 1.3);
 /** Où se tient Vasile, entre le poêle et la table. */
 export const VASILE_PLACE = at(1.25, 1.75);
+/** La nuit : Henri se réveille près de la couchette, Vasile fouille devant la table. */
+export const BUNK_SIDE = at(-1.8, -1.3);
+export const SEARCH_PLACE = at(1.5, 0.3);
+/** Après la lutte : le corps, et Henri à côté. */
+export const BODY = at(0.4, -0.9);
+export const BESIDE_BODY = at(-0.95, -0.9);
+/** Au coin de la cabane, du côté que la caméra voit : la tombe, et Henri à côté. */
+export const GRAVE = at(-5.8, -3.2);
+export const BESIDE_GRAVE = at(-4.3, -4);
 
 /** Vrai entre les quatre murs. */
 export function inCabin(x: number, z: number) {

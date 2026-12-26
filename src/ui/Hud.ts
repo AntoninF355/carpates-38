@@ -1,5 +1,5 @@
 import type { Gauge, Inventory } from "../game/Survival";
-import { MAX_WOOD } from "../game/Survival";
+import { maxWood } from "../game/Survival";
 
 const GAUGES: { key: Gauge; label: string; color: string }[] = [
   { key: "warmth", label: "Chaleur", color: "#e8894a" },
@@ -43,6 +43,10 @@ export class Hud {
   private waiting: Message[] = [];
   private gainEl = $("gain");
   private savedEl = $("saved");
+  private drowsyEl = $("drowsy");
+  private blackEl = $("black");
+  private fightEl = $("fight");
+  private gripEl = $("grip");
   private sleeping = false;
   private lastInv = "";
 
@@ -71,7 +75,7 @@ export class Hud {
 
   setInventory(inv: Inventory, torchMinutes: number) {
     const torch = torchMinutes > 0 ? ` · Torche ${Math.ceil(torchMinutes / 60)} h` : "";
-    const text = `Bois ${inv.wood}/${MAX_WOOD} · Rations ${inv.rations} · Cynorhodons ${inv.berries} · Fusées ${inv.flares}${torch}`;
+    const text = `Bois ${inv.wood}/${maxWood(inv)} · Rations ${inv.rations} · Cynorhodons ${inv.berries} · Fusées ${inv.flares}${torch}`;
     if (text !== this.lastInv) {
       this.inv.textContent = text;
       this.lastInv = text;
@@ -146,6 +150,25 @@ export class Hud {
     this.sleeping = sleeping;
     this.sleepEl.classList.toggle("visible", sleeping);
     if (sleeping) this.sleepEl.querySelector(".clock")!.textContent = clock;
+  }
+
+  /** L'écran s'assombrit quand Henri lutte contre le sommeil, de 0 à 1. */
+  setDrowsy(level: number) {
+    this.drowsyEl.style.opacity = level > 0 ? (level * level * 0.92).toFixed(3) : "0";
+  }
+
+  /** Écran noir entre deux moments de l'histoire, avec une phrase ; null pour rendre la vue. */
+  setBlack(text: string | null) {
+    this.blackEl.classList.toggle("visible", text !== null);
+    if (text !== null) this.blackEl.firstElementChild!.textContent = text;
+  }
+
+  /** La lutte : distance entre la main d'Henri et le couteau, de 0 à 1 ; null hors de la scène. */
+  setFight(grip: number | null, label = "") {
+    this.fightEl.classList.toggle("visible", grip !== null);
+    if (grip === null) return;
+    this.gripEl.style.width = `${grip * 100}%`;
+    this.fightEl.firstElementChild!.textContent = label;
   }
 
   setDead(dead: boolean) {

@@ -137,18 +137,10 @@ test.describe("14. Vasile", () => {
     expect((await game.state()).gauges.warmth).toBeGreaterThan(s.gauges.warmth + 5);
   });
 
-  test("on dort près du poêle et on ressort par la porte", async ({ game }) => {
+  test("on ressort par la porte", async ({ game }) => {
     await followToCabin(game, [-88, 0]);
     await toTable(game);
-    await game.press("KeyF");
-    await game.call((p) => { const { stove } = p.forest(); p.walkTo(stove.x, stove.z - 1.3); p.step(5); p.setHour(21); p.setFuel(100); });
-    await game.setGauges({ warmth: 90, food: 90, energy: 30 });
-    await game.press("KeyV");
-    expect((await game.state()).sleeping).toBe(true);
-    await game.call((p) => { for (let i = 0; i < 3000 && p.state().sleeping; i++) p.step(1 / 30); });
-    const s = await game.state();
-    expect(s.gauges.energy).toBeGreaterThan(90);
-    expect(s.gauges.health).toBeGreaterThan(99);
+    expect((await game.state()).inside).toBe(true);
     await game.call((p) => { p.walkTo(-89, 0); p.step(8); });
     const out = await game.state();
     expect(out.inside).toBe(false);

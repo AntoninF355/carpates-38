@@ -13,10 +13,10 @@ export interface Outfit {
   beard?: string;
   /** Manteau qui descend aux genoux. */
   long?: boolean;
-  /** La sacoche scellée, à la hanche. */
-  satchel?: boolean;
 }
-export const HENRI: Outfit = { coat: "#6a4428", legs: "#3a3f45", cap: "#3d2b1d", scarf: "#e8e2d0", goggles: true, satchel: true };
+/** Ce qu'un personnage porte ou quitte en cours de partie : la sacoche scellée à la hanche, le sac de toile au dos. */
+export type Gear = "satchel" | "bag";
+export const HENRI: Outfit = { coat: "#6a4428", legs: "#3a3f45", cap: "#3d2b1d", scarf: "#e8e2d0", goggles: true };
 export const VASILE: Outfit = { coat: "#8b7a5e", legs: "#40382e", cap: "#4d4a48", scarf: "#5b6650", beard: "#8c867c", long: true };
 
 /** Un personnage qui marche (Henri ou Vasile) : modèle low-poly provisoire, déplacement et collisions simples. */
@@ -32,6 +32,7 @@ export class Player {
   private visual: TransformNode;
   private armL: Mesh;
   private armR: Mesh;
+  private gear: Record<Gear, Mesh>;
   private phase = 0;
   private walk = 0;
   /** Plus courte distance atteinte vers la cible, et temps passé sans s'en rapprocher. */
@@ -69,7 +70,6 @@ export class Player {
     };
     if (outfit.goggles) extra(0.3, 0.08, 0.08, [0, 1.82, 0.17], "#9b8650");
     if (outfit.beard) extra(0.26, 0.24, 0.14, [0, 1.6, 0.16], outfit.beard);
-    if (outfit.satchel) extra(0.14, 0.26, 0.34, [-0.36, 0.86, -0.06], "#7d5632");
 
     const body = mergeParts("henri", [boots, legs, torso, scarf, head, cap, ...extras], scene);
     body.parent = this.visual;
@@ -86,7 +86,25 @@ export class Player {
     this.armL = arm(-1);
     this.armR = arm(1);
 
-    this.meshes.push(body, this.armL, this.armR);
+    const part = (w: number, h: number, d: number, p: [number, number, number], color: string) => {
+      const m = MeshBuilder.CreateBox("gear", { width: w, height: h, depth: d }, scene);
+      m.position.set(...p);
+      return lowPoly(m, color);
+    };
+    this.gear = {
+      satchel: mergeParts("satchel", [part(0.14, 0.26, 0.34, [-0.36, 0.86, -0.06], "#7d5632")], scene),
+      bag: mergeParts("bag", [
+        part(0.46, 0.56, 0.24, [0, 1.16, -0.36], "#6f6a4a"),
+        part(0.5, 0.14, 0.28, [0, 1.47, -0.36], "#59543a"),
+        part(0.2, 0.18, 0.08, [0, 1.06, -0.5], "#59543a"),
+      ], scene),
+    };
+    for (const m of Object.values(this.gear)) {
+      m.parent = this.visual;
+      m.setEnabled(false);
+    }
+
+    this.meshes.push(body, this.armL, this.armR, ...Object.values(this.gear));
     for (const m of this.meshes) m.isPickable = false;
 
     this.position = new Vector3(x, terrain.heightAt(x, z), z);
@@ -106,6 +124,23 @@ export class Player {
   follow(path: Vector3[]) {
     this.target = path[0] ?? null;
     this.route = path.slice(1);
+  }
+
+  wear(what: Gear, on = true) {
+    this.gear[what].setEnabled(on);
+  }
+
+  /** Tourne le personnage vers un point, tout de suite. */
+  lookAt(p: { x: number; z: number }) {
+    this.facing = Math.atan2(p.x - this.position.x, p.z - this.position.z);
+    this.root.rotation.y = this.facing;
+  }
+
+  /** Étendu sur le dos, le long de x, centré sur sa position ; ou de nouveau debout. */
+  lie(down: boolean) {
+    this.visual.rotation.x = down ? -Math.PI / 2 : 0;
+    this.visual.position.set(0, down ? 0.4 : 0, down ? 0.9 : 0);
+    if (down) this.root.rotation.y = this.facing = -Math.PI / 2;
   }
 
   /** Avance le personnage ; renvoie la distance parcourue. */
