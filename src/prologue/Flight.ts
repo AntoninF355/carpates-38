@@ -33,9 +33,24 @@ export class Flight {
   tooLow = false;
   tooHigh = false;
   drifting = false;
+  /** Le vent pousse l'avion : ajouté à l'inclinaison et au tangage voulus. */
+  readonly push: Stick = { x: 0, y: 0 };
+  /** Effet du manche, de 1 à 0. */
+  grip = 1;
+  /** La chute : secondes restantes avant les arbres. Plus rien ne protège l'avion. */
+  fall: { left: number } | null = null;
+  /** L'avion a touché la cime des arbres. */
+  landed = false;
   private bankRate = 0;
   private pitchRate = 0;
   private clock = 0;
+
+  /** Remet l'avion à plat, sans élan. */
+  steady() {
+    this.bank *= 0.3;
+    this.pitch *= 0.3;
+    this.bankRate = this.pitchRate = 0;
+  }
 
   update(dt: number, input: Stick) {
     this.clock += dt;
@@ -51,9 +66,10 @@ export class Flight {
     this.tooHigh = this.altitude > CEILING;
     this.drifting = Math.abs(this.heading) > DRIFT;
 
-    let bank = this.stick.x * MAX_BANK;
-    let pitch = this.stick.y * MAX_PITCH;
-    if (this.tooLow) pitch = Math.max(pitch, 0.08 + 0.3 * clamp((FLOOR - height) / FLOOR, 0, 1));
+    let bank = this.stick.x * MAX_BANK * this.grip + this.push.x;
+    let pitch = this.stick.y * MAX_PITCH * this.grip + this.push.y;
+    if (this.fall) pitch -= 0.1 + 0.26 * clamp(1 - this.fall.left / 14, 0, 1);
+    else if (this.tooLow) pitch = Math.max(pitch, 0.08 + 0.3 * clamp((FLOOR - height) / FLOOR, 0, 1));
     if (this.tooHigh) pitch = Math.min(pitch, -0.06);
     if (this.drifting) bank = clamp(bank - Math.sign(this.heading) * 3 * (Math.abs(this.heading) - DRIFT), -MAX_BANK, MAX_BANK);
 
@@ -71,6 +87,14 @@ export class Flight {
     this.heading += (GRAVITY / this.speed) * Math.tan(this.bank) * 1.25 * dt;
     this.x += Math.sin(this.heading) * Math.cos(this.pitch) * this.speed * dt;
     this.z += Math.cos(this.heading) * Math.cos(this.pitch) * this.speed * dt;
+    if (this.fall) {
+      // La chute dure toujours le même temps, quoi que fasse le joueur
+      const trees = reach(0) + 16;
+      this.fall.left = Math.max(0, this.fall.left - dt);
+      this.altitude -= Math.max(0, this.altitude - trees) * Math.min(1, dt / (this.fall.left + dt));
+      this.landed = this.fall.left <= 0;
+      return;
+    }
     this.altitude = Math.max(reach(0) + 45, this.altitude + Math.sin(this.pitch) * this.speed * dt);
   }
 }

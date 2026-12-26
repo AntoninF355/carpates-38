@@ -1,12 +1,14 @@
 import {
-  AbstractEngine, Color3, Color4, DirectionalLight, HemisphericLight, Matrix, Scene, TransformNode, UniversalCamera, Vector3,
+  AbstractEngine, Color3, DirectionalLight, HemisphericLight, Matrix, Scene, TransformNode, UniversalCamera, Vector3,
 } from "@babylonjs/core";
 import type { Sound } from "../audio/Sound";
 import { clamp } from "../game/util";
 import type { Hud } from "../ui/Hud";
-import { Cockpit } from "./Cockpit";
+import { Cockpit, type Readings } from "./Cockpit";
 import { Flight, type Stick } from "./Flight";
-import { HAZE, Landscape, SKY_DISTANCE, SUN } from "./landscape";
+import { Landscape, SKY_DISTANCE, SUN } from "./landscape";
+import { Storm } from "./Storm";
+import { Weather } from "./Weather";
 
 const STICK_KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], // on pousse le manche : l'avion pique
@@ -57,6 +59,7 @@ const SCRIPT: Step[] = [
 
 const OPENING = "Décembre 1938, au-dessus des Carpates";
 const ENDING = "Le blizzard les prit au passage du col.";
+const ENDING_SECONDS = 7;
 
 /** Remarques de Lucien quand le vol s'égare ; une seule fois chacune. */
 const REMARKS: { when: (f: Flight) => boolean; text: string }[] = [
@@ -69,12 +72,16 @@ const REMARKS: { when: (f: Flight) => boolean; text: string }[] = [
 export class Prologue {
   readonly scene: Scene;
   readonly flight = new Flight();
+  /** Ce que montrent les cadrans. */
+  readings: Readings | null = null;
   /** Étape en cours du dialogue. */
   step = -1;
   private plane: TransformNode;
   private camera: UniversalCamera;
   private cockpit: Cockpit;
   private landscape: Landscape;
+  private weather: Weather;
+  readonly storm: Storm;
   private keys = new Set<string>();
   private look = { x: 0, y: 0 };
   private wantedLook = { x: 0, y: 0 };
@@ -99,11 +106,6 @@ export class Prologue {
   ) {
     const scene = (this.scene = new Scene(engine));
     scene.skipPointerMovePicking = true;
-    scene.clearColor = Color4.FromColor3(HAZE, 1);
-    scene.fogMode = Scene.FOGMODE_LINEAR;
-    scene.fogColor = HAZE;
-    scene.fogStart = 900;
-    scene.fogEnd = 5400;
     const sky = new HemisphericLight("ciel", new Vector3(0, 1, 0), scene);
     sky.intensity = 1;
     sky.diffuse = Color3.FromHexString("#8f9cc4");
@@ -116,6 +118,8 @@ export class Prologue {
     this.cockpit = new Cockpit(scene);
     this.cockpit.root.parent = this.plane;
     this.landscape = new Landscape(scene);
+    this.weather = new Weather(scene, this.plane);
+    this.storm = new Storm(this.flight, this.weather, sound);
     this.camera = new UniversalCamera("pilote", Vector3.Zero(), scene);
     this.camera.parent = this.plane;
     this.camera.fov = FOV;
@@ -171,15 +175,20 @@ export class Prologue {
     const dt = Math.min(dtRaw, 0.1);
     this.clock += dt;
     const f = this.flight;
+    this.storm.update(dt);
     f.update(dt, this.input);
 
     this.plane.position.set(f.x, f.altitude, f.z);
     this.plane.rotation.set(-f.pitch, f.heading, -f.bank);
-    const rpm = 1850 + 260 * f.stick.y - 500 * f.pitch + 12 * Math.sin(this.clock * 3);
-    this.cockpit.update(dt, f, rpm, this.line?.name === "Lucien");
+    const { power, shake, fall } = this.storm;
+    const rpm = (1850 + 260 * f.stick.y - 500 * f.pitch + 12 * Math.sin(this.clock * 3)) * (0.35 + 0.65 * power);
+    this.readings = this.storm.readings(dt, { speed: f.speed, altitude: f.altitude, heading: f.heading, bank: f.bank, pitch: f.pitch, rpm });
+    this.cockpit.update(dt, this.readings, f.stick, power, this.line?.name === "Lucien");
+    this.cockpit.setStorm(this.storm.frost, 1 - 0.45 * this.weather.dark - 0.25 * this.weather.thickness, clamp(fall * 3, 0, 1));
+    this.weather.update(dt, this.plane.position, f.speed);
     this.landscape.update(this.plane.position);
-    this.updateHead(dt);
-    this.sound.setEngine(rpm, 1);
+    this.updateHead(dt, shake + fall);
+    this.sound.setEngine(rpm, power);
 
     if (this.clock > 3.2 && this.endingIn < 0) this.hud.setBlack(null);
     if (this.clock > 4.2) this.updateScript(dt);
@@ -188,18 +197,29 @@ export class Prologue {
   }
 
   /** La tête compense une partie de l'inclinaison, tremble avec le moteur et suit la souris. */
-  private updateHead(dt: number) {
+  private updateHead(dt: number, shake: number) {
     const k = 1 - Math.exp(-dt * 5);
     this.look.x += (this.wantedLook.x - this.look.x) * k;
     this.look.y += (this.wantedLook.y - this.look.y) * k;
     const t = this.clock;
     const f = this.flight;
-    this.camera.position.set(0.0012 * Math.sin(t * 61), 0.0016 * Math.sin(t * 47) + 0.004 * Math.sin(t * 1.9), 0);
-    this.camera.rotation.set(0.07 + this.look.y * LOOK_Y, this.look.x * LOOK_X, f.bank * 0.18);
+    const jolt = 0.007 * shake;
+    this.camera.position.set(
+      0.0012 * Math.sin(t * 61) + jolt * Math.sin(t * 13) * Math.sin(t * 2.7),
+      0.0016 * Math.sin(t * 47) + 0.004 * Math.sin(t * 1.9) + jolt * Math.sin(t * 17 + 1) * Math.sin(t * 3.3),
+      0,
+    );
+    this.camera.rotation.set(0.07 + this.look.y * LOOK_Y, this.look.x * LOOK_X, f.bank * 0.18 + 0.4 * jolt * Math.sin(t * 9));
   }
 
   private updateScript(dt: number) {
-    if (this.endingIn >= 0) return;
+    if (this.endingIn >= 0) return this.updateEnding();
+    if (this.storm.started) {
+      if (this.storm.crashed) return this.crash();
+      return this.showHint(this.storm.hint(this.label));
+    }
+    // Le mur gris monte à l'horizon pendant que les deux hommes parlent d'autre chose
+    if (this.step >= 5) this.weather.front = Math.min(0.5, this.weather.front + dt / 44);
     const f = this.flight;
     if (this.remark && (this.remark.left -= dt) <= 0) this.remark = null;
     const step = SCRIPT[this.step];
@@ -218,15 +238,19 @@ export class Prologue {
       this.step++;
       this.obeyed = false;
       this.stepTime = 0;
-      if (this.step >= SCRIPT.length) this.end();
+      if (this.step >= SCRIPT.length) this.storm.start();
     }
     const now = SCRIPT[this.step];
-    const hint = now?.hint && !this.obeyed ? now.hint(this.label) : "";
+    this.showHint(now?.hint && !this.obeyed ? now.hint(this.label) : "");
+  }
+
+  private showHint(hint: string) {
     if (this.hintEl.textContent !== hint) this.hintEl.textContent = hint;
   }
 
   private get line() {
     if (this.endingIn >= 0) return null;
+    if (this.storm.started) return this.storm.line;
     if (this.remark) return { name: "Lucien", text: this.remark.text };
     const s = SCRIPT[this.step];
     if (!s?.who) return null;
@@ -250,12 +274,26 @@ export class Prologue {
     this.hud.setSpeech(line, { x: p.x, y: p.y }, { x: p.x, y: p.y + 160 });
   }
 
-  /** Fin du vol calme. La tempête et la chute viendront ici. */
-  private end() {
-    this.endingIn = 4.5;
-    this.hintEl.textContent = "";
-    this.hud.setBlack(ENDING);
-    this.sound.fadeEngine(3.5);
+  /** Les arbres : le noir tombe d'un coup, puis il ne reste que le vent. */
+  private crash() {
+    this.endingIn = ENDING_SECONDS;
+    this.showHint("");
+    this.hud.setBlack("", true);
+    this.sound.fadeEngine(0.1);
+    this.sound.crash();
+    this.sound.setStorm(0.45);
+  }
+
+  private updateEnding() {
+    if (this.endingIn < ENDING_SECONDS - 2.5) this.hud.setBlack(ENDING, true);
+  }
+
+  /** Va droit à un moment de la tempête (développement et tests). */
+  skipToStorm(index = 0) {
+    this.clock = Math.max(this.clock, 5);
+    this.step = SCRIPT.length;
+    this.storm.start();
+    if (index > 0) this.storm.enter(index);
   }
 
   /** Quitte le prologue, à la fin ou parce que le joueur le passe. */

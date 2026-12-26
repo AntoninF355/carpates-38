@@ -8,6 +8,7 @@ import type { Gauge, Inventory } from "../game/Survival";
 import { TRAIL, worldEdge } from "../game/terrain";
 import type { Prologue } from "../prologue/Prologue";
 import { groundAt, SUN } from "../prologue/landscape";
+import { BEATS } from "../prologue/Storm";
 
 /**
  * API de débogage, exposée sur `window.playtest` en développement et en mode test seulement.
@@ -165,7 +166,8 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
       const { x, z, altitude, heading, bank, pitch, speed, tooLow, drifting } = p.flight;
       return {
         step: p.step, x, z, altitude, heading, bank, pitch, speed, tooLow, drifting,
-        ground: groundAt(x, z), hint: document.getElementById("flight-hint")!.textContent!,
+        ground: groundAt(x, z), readings: p.readings!, storm: p.storm.beat?.name ?? null, choices: { ...p.storm.choices },
+        view: p["weather"].view, front: p["weather"].front, grip: p.flight.grip, crashed: p.storm.crashed, hint: document.getElementById("flight-hint")!.textContent!,
       };
     },
     /** Dans la direction du soleil : distance du relief qui le cache (null s'il est dégagé) et distance du soleil. */
@@ -184,6 +186,12 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
     /** Simule des secondes de vol ; s'arrête si le prologue se termine. */
     fly(seconds: number) {
       for (let i = Math.round(seconds / STEP); i > 0 && prologue(); i--) prologue()!.simulate(STEP);
+    },
+    /** Va droit à un moment de la tempête : "mur", "horizon", "boussole", "altimètre", "moteur"… */
+    storm(beat = "mur") {
+      const i = BEATS.findIndex((b) => b.name === beat);
+      if (i < 0) throw new Error(`Moment inconnu : ${beat}`);
+      prologue()?.skipToStorm(i);
     },
     /** Place l'avion pour essayer une situation. */
     setFlight(values: { x?: number; z?: number; altitude?: number; heading?: number }) {
