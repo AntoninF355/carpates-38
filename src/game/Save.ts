@@ -2,7 +2,7 @@ import type { StorySave } from "./Story";
 import type { Gauge, Inventory } from "./Survival";
 
 /** À augmenter dès que le contenu enregistré ou la disposition des objets du monde change : les anciennes parties sont alors ignorées. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface SaveData {
   version: number;

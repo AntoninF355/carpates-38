@@ -33,9 +33,12 @@ export interface Inventory {
   rations: number;
   berries: number;
   flares: number;
+  /** Le sac de Vasile : il double la charge de bois. */
+  bag: boolean;
 }
 
-export const MAX_WOOD = 6;
+/** Bûches qu'Henri peut porter, avec ou sans le sac. */
+export const maxWood = (inv: Inventory) => (inv.bag ? 12 : 6);
 
 export interface SurvivalContext {
   /** 0 = loin de tout feu, 1 = collé à un feu au maximum. */
@@ -52,7 +55,7 @@ export class Survival {
   food = 80;
   energy = 70;
   health = 100;
-  inventory: Inventory = { wood: 0, rations: 0, berries: 0, flares: 0 };
+  inventory: Inventory = { wood: 0, rations: 0, berries: 0, flares: 0, bag: false };
 
   get dead() {
     return this.health <= 0;

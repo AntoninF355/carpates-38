@@ -3,6 +3,7 @@ import type { SoundName } from "../audio/Sound";
 import type { Game } from "../game/Game";
 import type { InteractKind } from "../game/Interactables";
 import { CABIN_DOOR, CABIN_ENTRY, STOVE, TABLE } from "../game/cabin";
+import type { Stage } from "../game/Story";
 import type { Gauge, Inventory } from "../game/Survival";
 import { TRAIL, worldEdge } from "../game/terrain";
 
@@ -74,6 +75,10 @@ export function installPlaytestApi(game: Game) {
         story: {
           stage: game["story"].stage,
           visitDay: game["story"].visitDay,
+          searched: game["story"].searched,
+          drowsy: game["story"].drowsy,
+          grip: game["story"].grip,
+          busy: game["story"].busy,
           vasile: game["story"].present ? { x: game["story"].figure.position.x, z: game["story"].figure.position.z } : null,
         },
         torch: { lit: torch.lit, hoursLeft: torch.hoursLeft },
@@ -110,6 +115,14 @@ export function installPlaytestApi(game: Game) {
         }
       }
       throw new Error(`Aucun endroit dégagé sur ${clearance} unités`);
+    },
+
+    /** Reprend l'histoire à une étape, Henri dans la cabane. */
+    setStory(stage: Stage, searched = false) {
+      const { x, z } = CABIN_ENTRY;
+      game["story"].restore({ stage, visitDay: 1, searched });
+      game.survival.inventory.bag = searched;
+      api.teleport(x, z);
     },
 
     /** Repères de la zone 2 : le sentier, la porte de la cabane, et la distance au bord du monde (négative à l'intérieur). */

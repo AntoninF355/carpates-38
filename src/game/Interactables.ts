@@ -5,7 +5,7 @@ import { CLEARING, CAMP, Terrain, worldEdge } from "./terrain";
 import { lowPoly, mergeParts, mulberry32 } from "./util";
 import type { World } from "./world";
 
-export type InteractKind = "wood" | "bush" | "wreck" | "fire" | "cabin" | "meal";
+export type InteractKind = "wood" | "bush" | "wreck" | "fire" | "cabin" | "meal" | "body";
 
 export interface Interactable {
   kind: InteractKind;
