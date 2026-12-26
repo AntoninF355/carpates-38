@@ -100,6 +100,7 @@ test.describe("12. Sauvegarder au feu de camp", () => {
     await expect(button).toContainText("confirmer");
     expect((await game.state()).started).toBe(false);
     await button.click();
+    await game.skipFlight();
     await game.step(0.1);
     const s = await game.state();
     expect(s.started).toBe(true);
@@ -125,6 +126,7 @@ test.describe("12. Sauvegarder au feu de camp", () => {
     });
     await game.load();
     await game.page.locator("#title h1").click();
+    await game.skipFlight();
     await expect(game.message()).toContainText("refuse d'enregistrer");
     await game.step(5);
     expect((await game.state()).time.hour).toBeGreaterThan(9.1);

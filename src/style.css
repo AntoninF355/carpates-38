@@ -110,6 +110,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f1c; }
 }
 #howl.visible { opacity: 0.85; animation: pulse 1.2s ease-in-out infinite; }
 
+/* Prologue : le poste de pilotage cache l'interface de survie */
+#flight { display: none; }
+.flying #flight { display: block; }
+.flying :is(#hud, #gauges, #bottom, #frost, #howl) { visibility: hidden; }
+#flight-hint, #skip-flight { position: fixed; font-family: Georgia, "Times New Roman", serif; color: #f4efe4; }
+#flight-hint {
+  left: 50%; top: 20px; transform: translateX(-50%); white-space: nowrap; font-size: 16px;
+  padding: 7px 16px; background: rgba(10, 14, 24, 0.72); border: 1px solid rgba(244, 239, 228, 0.3);
+}
+#flight-hint:empty { display: none; }
+#skip-flight {
+  right: 18px; bottom: 14px; z-index: 1; padding: 6px 12px; font-size: 13px; cursor: pointer; opacity: 0.75;
+  background: rgba(10, 14, 24, 0.6); border: 1px solid rgba(244, 239, 228, 0.3);
+}
+#skip-flight:hover { opacity: 1; }
+
 /* La première nuit */
 #drowsy { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #03050a; }
 #black {

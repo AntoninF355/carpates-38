@@ -1,4 +1,4 @@
-import { Matrix, Vector3 } from "@babylonjs/core";
+import { Matrix, Ray, Vector3 } from "@babylonjs/core";
 import type { SoundName } from "../audio/Sound";
 import type { Game } from "../game/Game";
 import type { InteractKind } from "../game/Interactables";
@@ -6,6 +6,8 @@ import { CABIN_DOOR, CABIN_ENTRY, STOVE, TABLE } from "../game/cabin";
 import type { Stage } from "../game/Story";
 import type { Gauge, Inventory } from "../game/Survival";
 import { TRAIL, worldEdge } from "../game/terrain";
+import type { Prologue } from "../prologue/Prologue";
+import { groundAt, SUN } from "../prologue/landscape";
 
 /**
  * API de débogage, exposée sur `window.playtest` en développement et en mode test seulement.
@@ -33,7 +35,7 @@ export interface NearbyItem {
   available: boolean;
 }
 
-export function installPlaytestApi(game: Game) {
+export function installPlaytestApi(game: Game, prologue: () => Prologue | null) {
   const sounds: SoundEvent[] = [];
   const now = () => game["dayNight"].day * 24 + game["dayNight"].time;
   game.sound.onPlay = (name, pan, volume) => {
@@ -154,6 +156,39 @@ export function installPlaytestApi(game: Game) {
         message: document.getElementById("message")!.textContent!,
         speech: bubble.classList.contains("visible") ? bubble.textContent! : "",
       };
+    },
+
+    /** Le vol du prologue, ou null une fois à terre. */
+    flight() {
+      const p = prologue();
+      if (!p) return null;
+      const { x, z, altitude, heading, bank, pitch, speed, tooLow, drifting } = p.flight;
+      return {
+        step: p.step, x, z, altitude, heading, bank, pitch, speed, tooLow, drifting,
+        ground: groundAt(x, z), hint: document.getElementById("flight-hint")!.textContent!,
+      };
+    },
+    /** Dans la direction du soleil : distance du relief qui le cache (null s'il est dégagé) et distance du soleil. */
+    towardSun() {
+      const p = prologue();
+      if (!p) return null;
+      p.scene.updateTransformMatrix(true);
+      const ray = new Ray(new Vector3(p.flight.x, p.flight.altitude, p.flight.z), SUN, 50000);
+      const hit = (name: string) => {
+        for (const m of p.scene.meshes) if (m.name === name) m.computeWorldMatrix(true);
+        const r = p.scene.pickWithRay(ray, (m) => m.name === name);
+        return r?.hit ? r.distance : null;
+      };
+      return { ground: hit("relief"), sun: hit("soleil") };
+    },
+    /** Simule des secondes de vol ; s'arrête si le prologue se termine. */
+    fly(seconds: number) {
+      for (let i = Math.round(seconds / STEP); i > 0 && prologue(); i--) prologue()!.simulate(STEP);
+    },
+    /** Place l'avion pour essayer une situation. */
+    setFlight(values: { x?: number; z?: number; altitude?: number; heading?: number }) {
+      const p = prologue();
+      if (p) Object.assign(p.flight, values);
     },
 
     sounds(name?: SoundName) {

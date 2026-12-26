@@ -102,7 +102,7 @@ export class Game {
   private markerLife = 0;
 
   readonly survival = new Survival();
-  private hud = new Hud();
+  readonly hud = new Hud();
   private items: Interactable[];
   private meshToItem = new Map<AbstractMesh, Interactable>();
   private pending: Interactable | null = null;
@@ -140,7 +140,7 @@ export class Game {
   private clockEl = document.getElementById("clock")!;
   private vignetteEl = document.getElementById("vignette")!;
   private lastClock = "";
-  private keyLabel = (_code: string, fallback: string) => fallback;
+  keyLabel = (_code: string, fallback: string) => fallback;
 
   constructor(
     engine: AbstractEngine,

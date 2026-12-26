@@ -11,7 +11,7 @@
 7. **Mourir et reprendre** au feu de camp.
 8. **Les sons** : crépitement, hurlement, grognement, morsure, fusée.
 
-D'autres fichiers couvrent l'IA des loups (09), l'équilibrage (10), l'interface (11), la sauvegarde (12), la forêt avec la cabane (13), Vasile et les chemins (14), la première nuit et le sac (15), les bulles de dialogue (16).
+D'autres fichiers couvrent l'IA des loups (09), l'équilibrage (10), l'interface (11), la sauvegarde (12), la forêt avec la cabane (13), Vasile et les chemins (14), la première nuit et le sac (15), les bulles de dialogue (16), le prologue en vol (17). Les autres fichiers passent le prologue avec Entrée.
 
 Les entrées sont de vraies touches et de vrais clics. L'horloge du jeu est figée et avancée par les tests, et le hasard a une graine fixe. Le rendu consomme aussi du hasard : deux passages sont proches, pas identiques, et les seuils des tests gardent une marge.
 
@@ -30,6 +30,8 @@ playtest.advanceHours(2)    // simule 2 h de jeu
 playtest.setGauges({ warmth: 20 })
 playtest.spawnWolves(3)
 playtest.texts()            // indication en bas et bulle de dialogue
+playtest.flight()           // le vol du prologue ; null au sol
+playtest.fly(10)            // simule 10 s de vol
 playtest.setStory("soiree")  // seul, soiree, mort… : Henri dans la cabane à cette étape
 ```
 
