@@ -11,7 +11,7 @@
 7. **Mourir et reprendre** au feu de camp.
 8. **Les sons** : crépitement, hurlement, grognement, morsure, fusée.
 
-D'autres fichiers couvrent l'IA des loups (09), l'équilibrage (10), l'interface (11), la sauvegarde (12) et la forêt avec la cabane (13).
+D'autres fichiers couvrent l'IA des loups (09), l'équilibrage (10), l'interface (11), la sauvegarde (12), la forêt avec la cabane (13), Vasile et les chemins (14).
 
 Les entrées sont de vraies touches et de vrais clics. L'horloge du jeu est figée et avancée par les tests, et le hasard a une graine fixe. Le rendu consomme aussi du hasard : deux passages sont proches, pas identiques, et les seuils des tests gardent une marge.
 

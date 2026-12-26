@@ -6,13 +6,28 @@ import type { Collider } from "./world";
 const SPEED = 3.2; // unités par seconde, marche dans la neige
 const RADIUS = 0.35;
 
-/** Henri, le pilote : modèle low-poly provisoire, déplacement et collisions simples. */
+/** Couleurs et accessoires d'un personnage. */
+export interface Outfit {
+  coat: string; legs: string; cap: string; scarf: string;
+  goggles?: boolean;
+  beard?: string;
+  /** Manteau qui descend aux genoux. */
+  long?: boolean;
+  /** La sacoche scellée, à la hanche. */
+  satchel?: boolean;
+}
+export const HENRI: Outfit = { coat: "#6a4428", legs: "#3a3f45", cap: "#3d2b1d", scarf: "#e8e2d0", goggles: true, satchel: true };
+export const VASILE: Outfit = { coat: "#8b7a5e", legs: "#40382e", cap: "#4d4a48", scarf: "#5b6650", beard: "#8c867c", long: true };
+
+/** Un personnage qui marche (Henri ou Vasile) : modèle low-poly provisoire, déplacement et collisions simples. */
 export class Player {
   readonly root: TransformNode;
   readonly meshes: AbstractMesh[] = [];
   readonly position: Vector3;
   facing = 0;
-  moveTarget: Vector3 | null = null;
+  private target: Vector3 | null = null;
+  /** Points de passage suivants, une fois la cible atteinte. */
+  private route: Vector3[] = [];
 
   private visual: TransformNode;
   private armL: Mesh;
@@ -24,7 +39,7 @@ export class Player {
   private stalled = 0;
   private lastTarget: Vector3 | null = null;
 
-  constructor(scene: Scene, private terrain: Terrain, x: number, z: number) {
+  constructor(scene: Scene, private terrain: Terrain, x: number, z: number, outfit = HENRI) {
     this.root = new TransformNode("player", scene);
     this.visual = new TransformNode("playerVisual", scene);
     this.visual.parent = this.root;
@@ -35,27 +50,33 @@ export class Player {
       return lowPoly(m, c);
     };
     const boots = cyl(0.18, 0.44, 0.44, 0.09, "#241a12");
-    const legs = cyl(0.62, 0.42, 0.38, 0.49, "#3a3f45");
-    const torso = cyl(0.7, 0.5, 0.6, 1.15, "#6a4428");
+    const legs = cyl(0.62, 0.42, 0.38, 0.49, outfit.legs);
+    const torso = outfit.long ? cyl(1.0, 0.5, 0.74, 1.0, outfit.coat) : cyl(0.7, 0.5, 0.6, 1.15, outfit.coat);
     const scarf = MeshBuilder.CreateTorus("scarf", { diameter: 0.42, thickness: 0.13, tessellation: 8 }, scene);
     scarf.position.y = 1.5;
-    lowPoly(scarf, "#e8e2d0");
+    lowPoly(scarf, outfit.scarf);
     const head = MeshBuilder.CreateSphere("head", { diameter: 0.38, segments: 3 }, scene);
     head.position.y = 1.72;
     lowPoly(head, "#d6a47c");
     const cap = MeshBuilder.CreateSphere("cap", { diameter: 0.42, segments: 3, slice: 0.55 }, scene);
     cap.position.y = 1.74;
-    lowPoly(cap, "#3d2b1d");
-    const goggles = MeshBuilder.CreateBox("goggles", { width: 0.3, height: 0.08, depth: 0.08 }, scene);
-    goggles.position.set(0, 1.82, 0.17);
-    lowPoly(goggles, "#9b8650");
+    lowPoly(cap, outfit.cap);
+    const extras: Mesh[] = [];
+    const extra = (w: number, h: number, d: number, p: [number, number, number], color: string) => {
+      const m = MeshBuilder.CreateBox("extra", { width: w, height: h, depth: d }, scene);
+      m.position.set(...p);
+      extras.push(lowPoly(m, color));
+    };
+    if (outfit.goggles) extra(0.3, 0.08, 0.08, [0, 1.82, 0.17], "#9b8650");
+    if (outfit.beard) extra(0.26, 0.24, 0.14, [0, 1.6, 0.16], outfit.beard);
+    if (outfit.satchel) extra(0.14, 0.26, 0.34, [-0.36, 0.86, -0.06], "#7d5632");
 
-    const body = mergeParts("henri", [boots, legs, torso, scarf, head, cap, goggles], scene);
+    const body = mergeParts("henri", [boots, legs, torso, scarf, head, cap, ...extras], scene);
     body.parent = this.visual;
 
     const arm = (side: number) => {
       const a = MeshBuilder.CreateBox("arm", { width: 0.14, height: 0.62, depth: 0.16 }, scene);
-      lowPoly(a, "#6a4428");
+      lowPoly(a, outfit.coat);
       a.material = vcMaterial(scene);
       a.setPivotPoint(new Vector3(0, 0.28, 0));
       a.position.set(side * 0.34, 1.15, 0);
@@ -72,9 +93,28 @@ export class Player {
     this.root.position.copyFrom(this.position);
   }
 
-  /** Avance le joueur ; renvoie la distance parcourue. */
+  /** Point vers lequel il marche. En donner un remplace tout l'itinéraire. */
+  get moveTarget() {
+    return this.target;
+  }
+  set moveTarget(p: Vector3 | null) {
+    this.target = p;
+    this.route = [];
+  }
+
+  /** Suit un itinéraire, point par point. */
+  follow(path: Vector3[]) {
+    this.target = path[0] ?? null;
+    this.route = path.slice(1);
+  }
+
+  /** Avance le personnage ; renvoie la distance parcourue. */
   update(dt: number, inputDir: Vector3, colliders: Collider[], speedFactor = 1): number {
     let dir = inputDir;
+    // Les points de passage n'ont pas besoin d'être atteints au centimètre
+    while (this.target && this.route.length && Math.hypot(this.target.x - this.position.x, this.target.z - this.position.z) < 0.25) {
+      this.target = this.route.shift()!;
+    }
     if (dir.lengthSquared() === 0 && this.moveTarget) {
       const d = this.moveTarget.subtract(this.position);
       d.y = 0;

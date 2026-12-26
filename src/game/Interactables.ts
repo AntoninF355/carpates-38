@@ -1,11 +1,11 @@
 import { AbstractMesh, Mesh, MeshBuilder, Scene, Vector3 } from "@babylonjs/core";
-import { CABIN_DOOR } from "./cabin";
+import { CABIN_DOOR, TABLE } from "./cabin";
 import type { Campfire } from "./Campfire";
 import { CLEARING, CAMP, Terrain, worldEdge } from "./terrain";
 import { lowPoly, mergeParts, mulberry32 } from "./util";
 import type { World } from "./world";
 
-export type InteractKind = "wood" | "bush" | "wreck" | "fire" | "cabin";
+export type InteractKind = "wood" | "bush" | "wreck" | "fire" | "cabin" | "meal";
 
 export interface Interactable {
   kind: InteractKind;
@@ -125,7 +125,13 @@ export function buildInteractables(
   items.push({
     kind: "cabin",
     position: new Vector3(CABIN_DOOR.x, terrain.heightAt(CABIN_DOOR.x, CABIN_DOOR.z), CABIN_DOOR.z),
-    reach: 1.3, meshes: [cabin], available: true, respawnAt: 0,
+    reach: 1.3, meshes: cabin.meshes, available: true, respawnAt: 0,
+  });
+  // Le repas de Vasile : l'histoire le rend disponible
+  items.push({
+    kind: "meal",
+    position: new Vector3(TABLE.x, terrain.heightAt(TABLE.x, TABLE.z), TABLE.z),
+    reach: 1.5, meshes: [cabin.table], available: false, respawnAt: Infinity,
   });
 
   // La forêt donne beaucoup de bois mort, dont un peu autour de la clairière

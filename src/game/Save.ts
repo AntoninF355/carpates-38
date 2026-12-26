@@ -1,7 +1,8 @@
+import type { StorySave } from "./Story";
 import type { Gauge, Inventory } from "./Survival";
 
 /** À augmenter dès que le contenu enregistré ou la disposition des objets du monde change : les anciennes parties sont alors ignorées. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface SaveData {
   version: number;
@@ -22,6 +23,7 @@ export interface SaveData {
   bitten: boolean;
   /** Lieux déjà découverts : leur message ne s'affiche qu'une fois. */
   found: string[];
+  story: StorySave;
 }
 
 const DB = "carpates-1938";

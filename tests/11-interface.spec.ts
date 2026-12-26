@@ -186,13 +186,11 @@ test.describe("11. La souris et le clavier", () => {
   });
 
   test("Henri le dit quand il renonce à atteindre un objet", async ({ game }) => {
-    // Depuis ce point, l'épave barre le chemin vers le fagot à l'ouest du camp.
-    await game.teleport(12.253, -8.191);
-    await game.page.mouse.move(640, 300);
-    for (let i = 0; i < 9; i++) await game.page.mouse.wheel(0, 100);
+    // Un anneau d'obstacles enferme le fagot à l'ouest du camp.
+    await game.call((p) => p.enclose(-3.5, -1.8, 2));
     await game.step(2);
     await game.clickWorld(-3.5, -1.8);
-    await game.step(13);
+    await game.step(8);
     expect((await game.state()).inventory.wood).toBe(0);
     await expect(game.message()).toContainText("pas à l'atteindre");
   });

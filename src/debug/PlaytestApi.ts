@@ -2,7 +2,7 @@ import { Matrix, Vector3 } from "@babylonjs/core";
 import type { SoundName } from "../audio/Sound";
 import type { Game } from "../game/Game";
 import type { InteractKind } from "../game/Interactables";
-import { CABIN_DOOR } from "../game/cabin";
+import { CABIN_DOOR, CABIN_ENTRY, STOVE, TABLE } from "../game/cabin";
 import type { Gauge, Inventory } from "../game/Survival";
 import { TRAIL, worldEdge } from "../game/terrain";
 
@@ -70,6 +70,12 @@ export function installPlaytestApi(game: Game) {
         /** Tous les foyers : le camp, puis la cabane. `fire` est le plus proche d'Henri. */
         fires: game["fires"].map((f) => ({ x: f.position.x, z: f.position.z, fuel: f.fuel })),
         lastFire: game["lastFire"],
+        inside: game["inside"],
+        story: {
+          stage: game["story"].stage,
+          visitDay: game["story"].visitDay,
+          vasile: game["story"].present ? { x: game["story"].figure.position.x, z: game["story"].figure.position.z } : null,
+        },
         torch: { lit: torch.lit, hoursLeft: torch.hoursLeft },
         flareActive: game["flare"].active,
         audioReady: game.sound.ready,
@@ -108,10 +114,19 @@ export function installPlaytestApi(game: Game) {
 
     /** Repères de la zone 2 : le sentier, la porte de la cabane, et la distance au bord du monde (négative à l'intérieur). */
     forest() {
-      return { trail: TRAIL.map((p) => ({ ...p })), door: { ...CABIN_DOOR } };
+      return { trail: TRAIL.map((p) => ({ ...p })), door: { ...CABIN_DOOR }, entry: { ...CABIN_ENTRY }, table: { ...TABLE }, stove: { ...STOVE } };
     },
     edgeDistance(x: number, z: number) {
       return worldEdge(x, z).distance;
+    },
+
+    /** Enferme un point derrière un anneau d'obstacles : Henri ne peut plus l'atteindre. */
+    enclose(x: number, z: number, radius: number) {
+      const ring = Array.from({ length: 24 }, (_, i) => {
+        const a = (i / 24) * Math.PI * 2;
+        return { x: x + Math.cos(a) * radius, z: z + Math.sin(a) * radius, r: 0.4 };
+      });
+      game["setWalkColliders"]([...game["walkColliders"], ...ring]);
     },
 
     /** Obstacles (troncs, rochers, épave, feu). */
@@ -157,7 +172,7 @@ export function installPlaytestApi(game: Game) {
 
     /** Fait marcher Henri vers un point, comme un clic au sol. */
     walkTo(x: number, z: number) {
-      game["player"].moveTarget = new Vector3(x, 0, z);
+      game["walkTo"](new Vector3(x, 0, z));
     },
 
     setGauges(values: Partial<Record<Gauge, number>>) {

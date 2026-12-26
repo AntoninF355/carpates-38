@@ -13,7 +13,7 @@ export const CABIN = { x: -94, z: 7 };
 export const CABIN_FIRE = { x: -92, z: 0.5 };
 /** Sentier du plateau à la cabane : il commence en vue du camp et traverse le passage. */
 export const TRAIL = [
-  { x: -14, z: 4 }, { x: -27, z: 5 }, { x: -34, z: 5 }, { x: -42, z: 3 }, { x: -52, z: 1 }, { x: -64, z: 5 }, { x: -76, z: 3 }, { x: -89, z: 1.5 },
+  { x: -14, z: 4 }, { x: -27, z: 5 }, { x: -34, z: 5 }, { x: -42, z: 3 }, { x: -52, z: 1 }, { x: -64, z: 5 }, { x: -76, z: 3 }, { x: -88, z: 2.8 },
 ];
 
 /** Un disque étiré entre deux points : le monde praticable est la réunion de ces formes. */
