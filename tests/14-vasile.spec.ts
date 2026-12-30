@@ -31,7 +31,7 @@ async function toTable(game: GameDriver) {
 
 test.describe("14. Vasile", () => {
   for (const [name, x, z] of [["au camp", 4, 3], ["à l'autre bout du plateau", 30, -20], ["près de l'épave", 13, -5], ["dans la forêt", -75, -15], ["devant la cabane", -90, 0]] as const) {
-    test(`vient chercher Henri ${name} et le mène à la cabane`, async ({ game }) => {
+    test(`vient chercher Joe ${name} et le mène à la cabane`, async ({ game }) => {
       const r = await followToCabin(game, [x, z]);
       expect(r.stage).toBe("accueil");
       expect(r.hours).toBeLessThan(3);
@@ -41,7 +41,7 @@ test.describe("14. Vasile", () => {
     });
   }
 
-  test("il apparaît hors de vue, jamais sous les yeux d'Henri", async ({ game }) => {
+  test("il apparaît hors de vue, jamais sous les yeux de Joe", async ({ game }) => {
     const distances = await game.call((p) => {
       const out: number[] = [];
       for (const [x, z] of [[4, 3], [-20, 4], [-50, 2], [-70, 4], [-90, 0], [30, 20]]) {
@@ -50,7 +50,7 @@ test.describe("14. Vasile", () => {
         for (let i = 0; i < 100 && !p.state().story.vasile; i++) p.step(0.1);
         const v = p.state().story.vasile!;
         out.push(Math.hypot(v.x - x, v.z - z));
-        // Henri s'éloigne : Vasile renonce, et la visite suivante est pour le lendemain
+        // Joe s'éloigne : Vasile renonce, et la visite suivante est pour le lendemain
         p.teleport(x > -40 ? -110 : 35, 0);
         p.setGauges({ warmth: 100, food: 100, energy: 100 });
         for (let i = 0; i < 2500 && p.state().story.stage !== "seul"; i++) {
@@ -63,7 +63,7 @@ test.describe("14. Vasile", () => {
     for (const d of distances) expect(d).toBeGreaterThan(20);
   });
 
-  test("si Henri ne le suit pas, il repart et revient le lendemain", async ({ game }) => {
+  test("si Joe ne le suit pas, il repart et revient le lendemain", async ({ game }) => {
     const r = await game.call((p) => {
       p.setHour(14.95);
       p.teleport(4, 3);
@@ -90,7 +90,7 @@ test.describe("14. Vasile", () => {
     expect((await game.state()).time.day).toBe(2);
   });
 
-  test("il attend Henri qui traîne, puis repart avec lui", async ({ game }) => {
+  test("il attend Joe qui traîne, puis repart avec lui", async ({ game }) => {
     const r = await game.call((p) => {
       p.setHour(14.95);
       p.teleport(4, 3);
@@ -110,7 +110,7 @@ test.describe("14. Vasile", () => {
     expect(r.again).toBeGreaterThan(5);
   });
 
-  test("dans la cabane : Henri entre d'un clic, partage la soupe et se réchauffe au poêle", async ({ game }) => {
+  test("dans la cabane : Joe entre d'un clic, partage la soupe et se réchauffe au poêle", async ({ game }) => {
     await followToCabin(game, [-88, 0]);
     await game.step(6);
     await game.setGauges({ food: 40, warmth: 40, energy: 50 });
@@ -210,7 +210,7 @@ test.describe("Chemins et caméra", () => {
     expect(missed).toEqual([]);
   });
 
-  test("la vue reste centrée sur Henri après une longue marche", async ({ game }) => {
+  test("la vue reste centrée sur Joe après une longue marche", async ({ game }) => {
     await game.call((p) => { p.teleport(4, 3); p.walkTo(-88, 0); p.step(40); });
     const { player } = await game.state();
     expect(Math.hypot(player.x + 88, player.z)).toBeLessThan(0.5);

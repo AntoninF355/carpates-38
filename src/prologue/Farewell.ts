@@ -7,29 +7,29 @@ import { CRASH, groundAt } from "./landscape";
 interface Moment {
   name: string;
   seconds: number;
-  who?: "Lucien" | "Henri";
+  who?: "Lucius" | "Joe";
   text?: string;
 }
 
 const MOMENTS: Moment[] = [
   { name: "noir", seconds: 3 },
   { name: "yeux", seconds: 3.6 },
-  { name: "appel", seconds: 3, who: "Henri", text: "Lucien… Lucien, tu m'entends ?" },
-  { name: "jambes", seconds: 3.4, who: "Lucien", text: "Je ne sens plus mes jambes." },
-  { name: "sortir", seconds: 3, who: "Henri", text: "Ne bouge pas. Je vais te sortir de là." },
-  { name: "gris", seconds: 5, who: "Lucien", text: "Non… Écoute. Le type en gris viendra la chercher. Ne la donne à personne." },
-  { name: "sacoche", seconds: 4.4, who: "Lucien", text: "Prends-la, Henri. Et fais du feu… Vite." },
+  { name: "appel", seconds: 3, who: "Joe", text: "Lucius… Lucius, tu m'entends ?" },
+  { name: "jambes", seconds: 3.4, who: "Lucius", text: "Je ne sens plus mes jambes." },
+  { name: "sortir", seconds: 3, who: "Joe", text: "Ne bouge pas. Je vais te sortir de là." },
+  { name: "gris", seconds: 5, who: "Lucius", text: "Non… Écoute. Le type en gris viendra la chercher. Ne la donne à personne." },
+  { name: "sacoche", seconds: 4.4, who: "Lucius", text: "Prends-la, Joe. Et fais du feu… Vite." },
   { name: "mort", seconds: 3.6 },
-  { name: "adieu", seconds: 3.4, who: "Henri", text: "Lucien ?… Lucien !" },
+  { name: "adieu", seconds: 3.4, who: "Joe", text: "Lucius ?… Lucius !" },
   { name: "silence", seconds: 2.6 },
   { name: "fin", seconds: 4.4 },
 ];
 const at = (name: string) => MOMENTS.findIndex((m) => m.name === name);
-const ENDING = "Henri prit la sacoche, et fit du feu.";
+const ENDING = "Joe prit la sacoche, et fit du feu.";
 /** Hauteur du volume de flocons, répété pour tomber sans fin. */
 const FALL = 6;
 
-/** Après la chute : Henri rouvre les yeux dans l'épave, et Lucien meurt à côté de lui. */
+/** Après la chute : Joe rouvre les yeux dans l'épave, et Lucius meurt à côté de lui. */
 export class Farewell {
   index = 0;
   over = false;
@@ -71,7 +71,7 @@ export class Farewell {
   get moment() {
     return MOMENTS[this.index];
   }
-  /** Lucien vit encore. */
+  /** Lucius vit encore. */
   get alive() {
     return this.index < at("mort");
   }
@@ -97,19 +97,19 @@ export class Farewell {
     const since = (m: string, seconds: number, delay = 0) =>
       this.index < at(m) ? 0 : this.index > at(m) ? 1 : smoothstep(delay, delay + seconds, this.time);
 
-    // Henri rouvre les yeux, les referme, puis les garde ouverts
+    // Joe rouvre les yeux, les referme, puis les garde ouverts
     if (name === "noir") this.hud.setBlack("", true);
     else if (name === "fin") this.hud.setBlack(this.time > 1 ? ENDING : "");
     else this.hud.setBlack(name === "yeux" && this.time > 0.8 && this.time < 1.5 ? "" : null);
 
-    const turn = since("yeux", 2, 1.6); // il tourne la tête vers Lucien
+    const turn = since("yeux", 2, 1.6); // il tourne la tête vers Lucius
     this.camera.position.set(0, 0.02 + 0.004 * Math.sin(t * 1.5), -0.12 * turn);
     this.camera.rotation.set(
       lerp(0.24, 0.12, turn) + look.y * 0.1,
       lerp(-0.05, 0.66, turn) + look.x * 0.25,
       lerp(0.02, 0.1, turn) + 0.006 * Math.sin(t * 0.8),
     );
-    this.cockpit.setLucien({
+    this.cockpit.setLucius({
       breath: this.alive ? Math.sin(t * 2.1) : 0,
       give: since("sacoche", 1.6, 0.5),
       slump: since("mort", 1.3, 1),

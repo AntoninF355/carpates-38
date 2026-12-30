@@ -59,7 +59,7 @@ test.describe("5. Récupérer les jauges", () => {
     await expect(game.message()).toContainText("loin du feu");
   });
 
-  test("la santé remonte quand Henri est au chaud et nourri", async ({ game }) => {
+  test("la santé remonte quand Joe est au chaud et nourri", async ({ game }) => {
     await game.teleport(1.4, 0.6);
     await game.setGauges({ warmth: 80, food: 80, energy: 80, health: 50 });
     await game.hours(2);

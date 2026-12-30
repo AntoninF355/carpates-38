@@ -110,7 +110,7 @@ test.describe("17. Le prologue", () => {
     expect(r.inFront).toBe(0);
   });
 
-  test("Lucien apprend les commandes : la consigne reste jusqu'à ce qu'elle soit suivie", async ({ game }) => {
+  test("Lucius apprend les commandes : la consigne reste jusqu'à ce qu'elle soit suivie", async ({ game }) => {
     await fly(game, 11);
     await expect(hint(game)).toContainText("incliner à droite");
     await expect(game.speech()).toContainText("Incline un peu à droite");
@@ -125,7 +125,7 @@ test.describe("17. Le prologue", () => {
     await expect(hint(game)).toBeHidden();
   });
 
-  test("Lucien prévient une fois quand l'avion s'écarte de la vallée", async ({ game }) => {
+  test("Lucius prévient une fois quand l'avion s'écarte de la vallée", async ({ game }) => {
     const said = await game.call((p) => {
       let count = 0;
       let before = "";
@@ -155,9 +155,9 @@ test.describe("17. Le prologue", () => {
     expect(r.t).toBeLessThan(205);
     expect(r.lines).toContain("Un type en manteau gris");
     expect(r.lines).toContain("Quoi qu'il arrive, la sacoche");
-    expect(r.lines).toMatch(/Henri«\s*On la remet à l'aérodrome/);
+    expect(r.lines).toMatch(/Joe«\s*On la remet à l'aérodrome/);
     expect(r.lines).toContain("Ne la donne à personne");
-    expect(r.black).toBe("Henri prit la sacoche, et fit du feu.");
+    expect(r.black).toBe("Joe prit la sacoche, et fit du feu.");
     await game.step(0.1);
     const s = await game.state();
     expect(s.started).toBe(true);
@@ -199,14 +199,14 @@ test.describe("17. Le prologue", () => {
     expect((await gap()).heading).toBeGreaterThan(2);
   });
 
-  // Chaque doute : le geste qui suit Lucien, celui qui suit l'instrument, et ce que dit la trouée
-  for (const [doubt, lucien, other, right, wrong] of [
+  // Chaque doute : le geste qui suit Lucius, celui qui suit l'instrument, et ce que dit la trouée
+  for (const [doubt, lucius, other, right, wrong] of [
     ["horizon", null, "KeyA", "On était droits", "Redresse"],
     ["boussole", "KeyA", null, "Je me suis trompé", "Tu as bien fait"],
     ["altimètre", "KeyS", null, "On passe", "TIRE"],
   ] as const) {
     test(`le doute « ${doubt} » : la réplique dépend de qui on croit, et on s'en sort toujours`, async ({ game }) => {
-      for (const [key, trusted, says] of [[lucien, true, right], [other, false, wrong]] as const) {
+      for (const [key, trusted, says] of [[lucius, true, right], [other, false, wrong]] as const) {
         await game.call((p, d) => p.storm(d), doubt);
         await fly(game, 0.1);
         await expect(hint(game)).toContainText("Qui croire");
@@ -283,7 +283,7 @@ test.describe("17. Le prologue", () => {
     }
   });
 
-  test("dans l'épave, Lucien parle, tend la sacoche, puis meurt à côté d'Henri", async ({ game }) => {
+  test("dans l'épave, Lucius parle, tend la sacoche, puis meurt à côté de Joe", async ({ game }) => {
     await game.call((p) => p.storm("moteur"));
     await fly(game, 15.2);
     expect(await flight(game)).toMatchObject({ crashed: true, farewell: "noir" });
@@ -292,7 +292,7 @@ test.describe("17. Le prologue", () => {
     await expect(game.page.locator("#black")).not.toHaveClass(/visible/);
     await expect(game.speech()).toContainText("tu m'entends");
 
-    // Chaque réplique est affichée au-dessus de Lucien, dans l'écran
+    // Chaque réplique est affichée au-dessus de Lucius, dans l'écran
     const seen = await game.call((p) => {
       const boxes: { text: string; alive: boolean; left: number; right: number; top: number; bottom: number }[] = [];
       for (let t = 0; t < 60 && p.flight(); t += 0.25) {
@@ -301,7 +301,7 @@ test.describe("17. Le prologue", () => {
         const f = p.flight();
         if (!f || !el.classList.contains("visible")) continue;
         const b = el.getBoundingClientRect();
-        boxes.push({ text: el.textContent!, alive: f.lucienAlive, left: b.left, right: b.right, top: b.top, bottom: b.bottom });
+        boxes.push({ text: el.textContent!, alive: f.luciusAlive, left: b.left, right: b.right, top: b.top, bottom: b.bottom });
       }
       return boxes;
     });
@@ -310,11 +310,11 @@ test.describe("17. Le prologue", () => {
       expect(b.right).toBeLessThanOrEqual(1280);
       expect(b.top).toBeGreaterThanOrEqual(0);
       expect(b.bottom).toBeLessThanOrEqual(720);
-      if (b.text.startsWith("Lucien«")) expect(b.alive, b.text).toBe(true); // mort, il ne parle plus
+      if (b.text.startsWith("Lucius«")) expect(b.alive, b.text).toBe(true); // mort, il ne parle plus
     }
     const said = seen.map((b) => b.text).join("\n");
-    expect(said).toContain("Prends-la, Henri");
-    expect(seen.at(-1)!.text).toContain("Lucien ?… Lucien !");
+    expect(said).toContain("Prends-la, Joe");
+    expect(seen.at(-1)!.text).toContain("Lucius ?… Lucius !");
     expect(seen.at(-1)!.alive).toBe(false);
 
     expect(await game.call((p) => p.flight())).toBeNull();
@@ -331,7 +331,7 @@ test.describe("17. Le prologue", () => {
     await expect(game.page.locator("#black")).not.toHaveClass(/visible/);
   });
 
-  test("le bouton passe le prologue, et les touches de vol ne font pas agir Henri", async ({ game }) => {
+  test("le bouton passe le prologue, et les touches de vol ne font pas agir Joe", async ({ game }) => {
     await game.page.keyboard.press("KeyV");
     await game.page.locator("#skip-flight").click();
     await game.page.waitForFunction(() => window.playtest.state().started);

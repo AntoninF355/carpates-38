@@ -7,14 +7,14 @@ const WIDTH = 7; // le long de x
 const DEPTH = 5.4; // le long de z ; la porte donne au sud, face à la caméra
 const LOG = 0.32;
 const ROWS = 8;
-/** Rangées du bas, toujours visibles : le reste s'efface côté caméra quand Henri est dedans. */
+/** Rangées du bas, toujours visibles : le reste s'efface côté caméra quand Joe est dedans. */
 const LOW_ROWS = 2;
 const DOOR_X = 1.6;
 const DOOR_WIDTH = 1.5;
 
 const at = (x: number, z: number) => ({ x: CABIN.x + x, z: CABIN.z + z });
 
-/** Devant la porte : là où Henri se tient pour frapper. */
+/** Devant la porte : là où Joe se tient pour frapper. */
 export const CABIN_DOOR = at(DOOR_X, -DEPTH / 2 - 0.9);
 /** Juste passé le seuil. */
 export const CABIN_ENTRY = at(DOOR_X, -DEPTH / 2 + 1);
@@ -22,13 +22,13 @@ export const STOVE = at(0, 1.9);
 export const TABLE = at(2.5, 1.3);
 /** Où se tient Vasile, entre le poêle et la table. */
 export const VASILE_PLACE = at(1.25, 1.75);
-/** La nuit : Henri se réveille près de la couchette, Vasile fouille devant la table. */
+/** La nuit : Joe se réveille près de la couchette, Vasile fouille devant la table. */
 export const BUNK_SIDE = at(-1.8, -1.3);
 export const SEARCH_PLACE = at(1.5, 0.3);
-/** Après la lutte : le corps, et Henri à côté. */
+/** Après la lutte : le corps, et Joe à côté. */
 export const BODY = at(0.4, -0.9);
 export const BESIDE_BODY = at(-0.95, -0.9);
-/** Au coin de la cabane, du côté que la caméra voit : la tombe, et Henri à côté. */
+/** Au coin de la cabane, du côté que la caméra voit : la tombe, et Joe à côté. */
 export const GRAVE = at(-5.8, -3.2);
 export const BESIDE_GRAVE = at(-4.3, -4);
 
@@ -124,7 +124,7 @@ export class Cabin {
     for (const z of [-1.45, 1.35]) for (const d of [-0.5, 0.5]) colliders.push({ ...at(-2.8, z + d), r: 0.5 });
   }
 
-  /** Façade et toit s'effacent quand Henri est dedans ; la porte s'ouvre devant quelqu'un. */
+  /** Façade et toit s'effacent quand Joe est dedans ; la porte s'ouvre devant quelqu'un. */
   update(dt: number, inside: boolean, forward: Vector3, someoneAtDoor: boolean) {
     this.roof.isVisible = !inside;
     for (const s of this.sides) s.mesh.isVisible = !inside || s.nx * forward.x + s.nz * forward.z > 0;

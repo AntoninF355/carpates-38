@@ -66,8 +66,8 @@ test.describe("11. Les messages", () => {
       for (let i = 0; i < 120; i++) { p.step(0.1); texts.add(document.getElementById("message")!.textContent!); }
       return [...texts];
     });
-    expect(seen).toContain("Henri a faim.");
-    expect(seen).toContain("Henri se réveille, engourdi.");
+    expect(seen).toContain("Joe a faim.");
+    expect(seen).toContain("Joe se réveille, engourdi.");
   });
 
   test("lisibles et sans chevauchement dans toutes les tailles de fenêtre", async ({ game }) => {
@@ -127,7 +127,7 @@ test.describe("11. Les actions", () => {
     await expect(game.prompt()).not.toContainText("torche");
     await game.setGauges({ energy: 95 });
     await expect(game.prompt()).not.toContainText("dormir");
-    // Feu mourant : Henri refuserait de dormir, l'invite ne le propose pas
+    // Feu mourant : Joe refuserait de dormir, l'invite ne le propose pas
     await game.setGauges({ energy: 60 });
     await game.call((p) => p.setFuel(5));
     await expect(game.prompt()).toHaveText(/ajouter une bûche/);
@@ -167,7 +167,7 @@ test.describe("11. La souris et le clavier", () => {
     expect(await cursor(game)).toBe("pointer");
     await hover(game, STICK.x, STICK.z, 60, 40);
     expect(await cursor(game)).toBe("");
-    // Plus rien n'est cliquable une fois Henri mort
+    // Plus rien n'est cliquable une fois Joe mort
     await hover(game, STICK.x, STICK.z);
     await game.setGauges({ health: 0 });
     await game.step(0.1);
@@ -185,7 +185,7 @@ test.describe("11. La souris et le clavier", () => {
     expect((await game.state()).inventory.wood).toBe(1);
   });
 
-  test("Henri le dit quand il renonce à atteindre un objet", async ({ game }) => {
+  test("Joe le dit quand il renonce à atteindre un objet", async ({ game }) => {
     // Un anneau d'obstacles enferme le fagot à l'ouest du camp.
     await game.call((p) => p.enclose(-3.5, -1.8, 2));
     await game.step(2);
@@ -195,7 +195,7 @@ test.describe("11. La souris et le clavier", () => {
     await expect(game.message()).toContainText("pas à l'atteindre");
   });
 
-  test("un clic tremblant sur un objet proche ne fait pas repartir Henri", async ({ game }) => {
+  test("un clic tremblant sur un objet proche ne fait pas repartir Joe", async ({ game }) => {
     await game.teleport(3.2, -3.4);
     await game.step(1);
     const at = await hover(game, STICK.x, STICK.z);
@@ -208,7 +208,7 @@ test.describe("11. La souris et le clavier", () => {
     expect(s.player.walkingToTarget).toBe(false);
   });
 
-  test("un raccourci du navigateur ne laisse pas Henri marcher tout seul", async ({ game }) => {
+  test("un raccourci du navigateur ne laisse pas Joe marcher tout seul", async ({ game }) => {
     // Sur Mac, relâcher une touche pendant que Cmd est enfoncée n'envoie aucun évènement.
     await game.page.evaluate(() => {
       const key = (code: string, metaKey: boolean) => window.dispatchEvent(new KeyboardEvent("keydown", { code, metaKey }));
@@ -245,7 +245,7 @@ test.describe("11. La souris et le clavier", () => {
     expect((await game.state()).dead).toBe(false);
   });
 
-  test("une touche réveille Henri, et il peut agir aussitôt", async ({ game }) => {
+  test("une touche réveille Joe, et il peut agir aussitôt", async ({ game }) => {
     await game.call((p) => { p.setHour(22); p.teleport(1.4, 0.6); p.setFuel(90); });
     await game.setGauges({ energy: 30 });
     await game.press("KeyV");

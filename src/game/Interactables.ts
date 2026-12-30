@@ -10,7 +10,7 @@ export type InteractKind = "wood" | "bush" | "wreck" | "fire" | "cabin" | "meal"
 export interface Interactable {
   kind: InteractKind;
   position: Vector3;
-  /** Distance à laquelle Henri peut interagir. */
+  /** Distance à laquelle Joe peut interagir. */
   reach: number;
   /** Maillages cliquables. */
   meshes: AbstractMesh[];

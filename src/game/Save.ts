@@ -11,7 +11,7 @@ export interface SaveData {
   player: { x: number; z: number };
   gauges: Record<Gauge, number>;
   inventory: Inventory;
-  /** Combustible de chaque foyer, et rang du dernier où Henri s'est réchauffé. */
+  /** Combustible de chaque foyer, et rang du dernier où Joe s'est réchauffé. */
   fuels: number[];
   lastFire: number;
   torchHours: number;

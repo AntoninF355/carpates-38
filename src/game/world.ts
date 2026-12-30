@@ -16,7 +16,7 @@ export interface Tree {
   x: number;
   z: number;
   scale: number;
-  /** Demi-largeur qui cache Henri, si elle ne suit pas l'échelle (cabane). */
+  /** Demi-largeur qui cache Joe, si elle ne suit pas l'échelle (cabane). */
   width?: number;
   /** Opacité actuelle (les arbres s'effacent quand ils cachent le joueur). */
   fade: number;
@@ -33,7 +33,7 @@ export interface World {
   /** Objets qui projettent des ombres. */
   casters: AbstractMesh[];
   wreck: Mesh;
-  /** Milieu du fuselage, là où Henri fouille l'épave. */
+  /** Milieu du fuselage, là où Joe fouille l'épave. */
   wreckCenter: Vector3;
 }
 
@@ -206,7 +206,7 @@ function buildForest(scene: Scene, terrain: Terrain, colliders: Collider[], cast
     const scale = 1 + rng() * 0.7;
     if (Math.hypot(x - FOREST.x, z - FOREST.z) > FOREST.r + 6) continue;
     if (Math.hypot(x - CLEARING.x, z - CLEARING.z) < CLEARING.r || distanceToTrail(x, z) < 2.2) continue;
-    // Assez d'écart pour qu'Henri passe toujours entre deux troncs
+    // Assez d'écart pour que Joe passe toujours entre deux troncs
     if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.5)) continue;
     const mesh = template.clone(`forestTree${trees.length}`);
     mesh.setEnabled(true);

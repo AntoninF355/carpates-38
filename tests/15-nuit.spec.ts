@@ -1,6 +1,6 @@
 import { expect, test, type GameDriver } from "./game";
 
-/** Henri est dans la cabane après le repas, à `hour` heures, près du poêle. */
+/** Joe est dans la cabane après le repas, à `hour` heures, près du poêle. */
 async function evening(game: GameDriver, hour = 20) {
   await game.call((p, h) => {
     p.setHour(h);
@@ -44,7 +44,7 @@ function struggle(game: GameDriver, perSecond: number) {
   }, perSecond);
 }
 
-/** Henri endormi puis réveillé, prêt à se battre. */
+/** Joe endormi puis réveillé, prêt à se battre. */
 async function toFight(game: GameDriver) {
   await evening(game, 21);
   await game.press("KeyV");
@@ -53,7 +53,7 @@ async function toFight(game: GameDriver) {
 }
 
 test.describe("15. La première nuit", () => {
-  test("la garde : l'écran s'assombrit et Henri finit par s'endormir", async ({ game }) => {
+  test("la garde : l'écran s'assombrit et Joe finit par s'endormir", async ({ game }) => {
     await evening(game);
     const r = await game.call((p) => {
       let darkest = 0;
@@ -109,11 +109,11 @@ test.describe("15. La première nuit", () => {
     expect(s.story.stage).toBe("soiree");
   });
 
-  test("le réveil : l'heure s'arrête, Henri ne peut ni marcher ni agir", async ({ game }) => {
+  test("le réveil : l'heure s'arrête, Joe ne peut ni marcher ni agir", async ({ game }) => {
     await evening(game, 21);
     await game.press("KeyV");
     const r = await until(game, "lutte");
-    expect(r.seen).toContain("Un bruit. Henri ouvre les yeux.");
+    expect(r.seen).toContain("Un bruit. Joe ouvre les yeux.");
     expect(r.seen).toContain("la sacoche à la main");
     expect(r.seen).toContain("Vous auriez dû dormir");
     const before = await game.state();
@@ -210,7 +210,7 @@ test.describe("15. La première nuit", () => {
     expect(s.time.now - before.time.now).toBeLessThan(2.3);
     expect(s.gauges.energy).toBeLessThan(47);
     expect(s.inside).toBe(false);
-    // Henri n'est pas coincé, et la cabane reste son abri
+    // Joe n'est pas coincé, et la cabane reste son abri
     await game.call((p) => { const { entry } = p.forest(); p.walkTo(entry.x, entry.z); p.step(8); });
     expect((await game.state()).inside).toBe(true);
     expect(await game.call((p) => p.nearby(10, "body")[0].available)).toBe(false);

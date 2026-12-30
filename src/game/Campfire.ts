@@ -21,7 +21,7 @@ export const BURN_PER_HOUR = 7;
 const BASE_INTENSITY = 2.4;
 
 /**
- * La lumière du feu et ses ombres. Une seule pour tous les foyers : elle se tient au plus proche d'Henri.
+ * La lumière du feu et ses ombres. Une seule pour tous les foyers : elle se tient au plus proche de Joe.
  * Une lumière par foyer, allumée tour à tour, ferait recompiler les matériaux à chaque changement.
  */
 export class FireLight {
@@ -66,7 +66,7 @@ export interface FirePlace {
   fuel: number;
   /** Poêle de la cabane : il ne chauffe et n'éclaire que l'intérieur. */
   stove?: boolean;
-  /** Où Henri reprend ses esprits après sa mort. */
+  /** Où Joe reprend ses esprits après sa mort. */
   wake: { x: number; z: number };
 }
 

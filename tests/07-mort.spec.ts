@@ -1,7 +1,7 @@
 import { expect, test } from "./game";
 
 test.describe("7. Mourir et reprendre", () => {
-  test("le froid tue, puis un clic ramène Henri au feu", async ({ game }) => {
+  test("le froid tue, puis un clic ramène Joe au feu", async ({ game }) => {
     await game.teleport(-14, 10);
     await game.setInventory({ wood: 2, rations: 1 });
     await game.setGauges({ warmth: 0, health: 3 });
@@ -29,7 +29,7 @@ test.describe("7. Mourir et reprendre", () => {
     await expect(game.page.locator("#death")).not.toHaveClass(/visible/);
   });
 
-  test("tué par la meute, Henri n'est pas mordu dès la reprise", async ({ game }) => {
+  test("tué par la meute, Joe n'est pas mordu dès la reprise", async ({ game }) => {
     await game.call((p) => { p.setHour(22); p.teleport(-14, 10); p.setGauges({ health: 5 }); p.spawnWolves(4); });
     await game.call((p) => { for (let i = 0; i < 900 && !p.state().dead; i++) p.step(0.1); });
     expect((await game.state()).dead).toBe(true);

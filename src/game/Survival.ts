@@ -1,7 +1,7 @@
 import { clamp } from "./util";
 
 /**
- * Jauges de survie d'Henri, de 0 à 100 (100 = tout va bien).
+ * Jauges de survie de Joe, de 0 à 100 (100 = tout va bien).
  * Tous les taux sont exprimés par heure de jeu.
  */
 export const RATES = {
@@ -37,7 +37,7 @@ export interface Inventory {
   bag: boolean;
 }
 
-/** Bûches qu'Henri peut porter, avec ou sans le sac. */
+/** Bûches que Joe peut porter, avec ou sans le sac. */
 export const maxWood = (inv: Inventory) => (inv.bag ? 12 : 6);
 
 export interface SurvivalContext {

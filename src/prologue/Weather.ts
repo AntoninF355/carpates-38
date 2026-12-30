@@ -49,7 +49,7 @@ export class Weather {
       const x = lerp(-9, 9, random());
       const y = lerp(-5, 6, random());
       const z = random() * FLURRY;
-      if (Math.hypot(x, y) < 1.4) continue; // sinon un flocon géant frôlerait l'œil d'Henri
+      if (Math.hypot(x, y) < 1.4) continue; // sinon un flocon géant frôlerait l'œil de Joe
       for (const d of [0, FLURRY]) {
         const f = MeshBuilder.CreateBox("p", { width: 0.02, height: 0.02, depth: 0.75 }, scene);
         f.position.set(x, y, z + d);

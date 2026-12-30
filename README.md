@@ -22,7 +22,7 @@ Puis ouvrir http://localhost:5173.
 - `src/game/Game.ts` : boucle de jeu, entrées, ombres
 - `src/game/terrain.ts` : relief et hauteur du sol
 - `src/game/world.ts` : sapins, rochers, épave, collisions
-- `src/game/Player.ts` : Henri, déplacement, animation
+- `src/game/Player.ts` : Joe, déplacement, animation
 - `src/game/Campfire.ts` : feu, lumière, flammes
 - `src/game/DayNight.ts` : cycle jour/nuit, ciel, brouillard
 - `src/game/Snow.ts`, `Footprints.ts` : neige et empreintes

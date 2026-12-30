@@ -17,7 +17,7 @@ const STICK_KEYS: Record<string, [number, number]> = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0],
   KeyD: [1, 0], ArrowRight: [1, 0],
 };
-/** Henri tourne la tête : la vue suit un peu la souris (en radians). */
+/** Joe tourne la tête : la vue suit un peu la souris (en radians). */
 const LOOK_X = 0.5;
 const LOOK_Y = 0.16;
 const LINE_GAP = 0.7;
@@ -26,7 +26,7 @@ const FOV = 1.02;
 type KeyLabel = (code: string, fallback: string) => string;
 
 interface Step {
-  who?: "Lucien" | "Henri";
+  who?: "Lucius" | "Joe";
   text: string;
   /** Temps de lecture, en secondes. */
   seconds: number;
@@ -37,37 +37,37 @@ interface Step {
 }
 
 const SCRIPT: Step[] = [
-  { who: "Lucien", text: "Le soleil est déjà bas. Encore une heure, et on dort au chaud.", seconds: 4.5 },
+  { who: "Lucius", text: "Le soleil est déjà bas. Encore une heure, et on dort au chaud.", seconds: 4.5 },
   {
-    who: "Lucien", text: "Suis la vallée. Incline un peu à droite, pour voir.", seconds: 4,
+    who: "Lucius", text: "Suis la vallée. Incline un peu à droite, pour voir.", seconds: 4,
     hint: (k) => `${k("KeyD", "D")} ou → : incliner à droite`, done: (f) => f.bank > 0.25, patience: 14,
   },
   {
-    who: "Lucien", text: "Voilà. À gauche, maintenant, et on reprend le cap.", seconds: 3.5,
+    who: "Lucius", text: "Voilà. À gauche, maintenant, et on reprend le cap.", seconds: 3.5,
     hint: (k) => `${k("KeyA", "Q")} ou ← : incliner à gauche`, done: (f) => f.bank < -0.2, patience: 12,
   },
   {
-    who: "Lucien", text: "Le relief monte devant. Tire sur le manche.", seconds: 3.5,
+    who: "Lucius", text: "Le relief monte devant. Tire sur le manche.", seconds: 3.5,
     hint: (k) => `${k("KeyS", "S")} ou ↓ : tirer, monter · ${k("KeyW", "Z")} ou ↑ : pousser, descendre`, done: (f) => f.pitch > 0.14, patience: 14,
   },
-  { who: "Lucien", text: "Tu as vu les scellés, sur cette sacoche ? Trois cachets, et pas un nom.", seconds: 5 },
-  { who: "Henri", text: "On la remet à l'aérodrome, et on n'y pense plus.", seconds: 4 },
-  { who: "Lucien", text: "Un type en manteau gris m'a demandé notre route, ce matin. Deux fois.", seconds: 5 },
-  { who: "Henri", text: "Et tu lui as répondu ?", seconds: 3 },
-  { who: "Lucien", text: "Que c'était les Carpates. C'est grand, les Carpates.", seconds: 4.5 },
-  { who: "Lucien", text: "Tiens… La station de la vallée ne répond plus.", seconds: 4.5 },
+  { who: "Lucius", text: "Tu as vu les scellés, sur cette sacoche ? Trois cachets, et pas un nom.", seconds: 5 },
+  { who: "Joe", text: "On la remet à l'aérodrome, et on n'y pense plus.", seconds: 4 },
+  { who: "Lucius", text: "Un type en manteau gris m'a demandé notre route, ce matin. Deux fois.", seconds: 5 },
+  { who: "Joe", text: "Et tu lui as répondu ?", seconds: 3 },
+  { who: "Lucius", text: "Que c'était les Carpates. C'est grand, les Carpates.", seconds: 4.5 },
+  { who: "Lucius", text: "Tiens… La station de la vallée ne répond plus.", seconds: 4.5 },
 ];
 
 const OPENING = "Décembre 1938, au-dessus des Carpates";
 
-/** Remarques de Lucien quand le vol s'égare ; une seule fois chacune. */
+/** Remarques de Lucius quand le vol s'égare ; une seule fois chacune. */
 const REMARKS: { when: (f: Flight) => boolean; text: string }[] = [
-  { when: (f) => f.tooLow, text: "Trop bas, Henri ! Remonte." },
+  { when: (f) => f.tooLow, text: "Trop bas, Joe ! Remonte." },
   { when: (f) => f.drifting, text: "On s'écarte de la vallée. Reviens au cap." },
   { when: (f) => f.tooHigh, text: "Pas plus haut, on va geler sur place." },
 ];
 
-/** Le prologue : le dernier vol d'Henri et Lucien, vu du poste de pilotage. */
+/** Le prologue : le dernier vol de Joe et Lucius, vu du poste de pilotage. */
 export class Prologue {
   readonly scene: Scene;
   readonly flight = new Flight();
@@ -123,7 +123,7 @@ export class Prologue {
     this.camera = new UniversalCamera("pilote", Vector3.Zero(), scene);
     this.camera.parent = this.plane;
     this.camera.fov = FOV;
-    this.camera.minZ = 0.2; // les gants d'Henri sont à 40 cm ; plus près, le lointain manquerait de précision
+    this.camera.minZ = 0.2; // les gants de Joe sont à 40 cm ; plus près, le lointain manquerait de précision
     this.camera.maxZ = SKY_DISTANCE * 1.1;
 
     document.body.classList.add("flying");
@@ -184,7 +184,7 @@ export class Prologue {
     const { power, shake, fall } = this.storm;
     const rpm = (1850 + 260 * f.stick.y - 500 * f.pitch + 12 * Math.sin(this.clock * 3)) * (0.35 + 0.65 * power);
     this.readings = this.storm.readings(dt, { speed: f.speed, altitude: f.altitude, heading: f.heading, bank: f.bank, pitch: f.pitch, rpm });
-    this.cockpit.update(dt, this.readings, f.stick, power, this.line?.name === "Lucien");
+    this.cockpit.update(dt, this.readings, f.stick, power, this.line?.name === "Lucius");
     this.cockpit.setStorm(this.storm.frost, 1 - 0.45 * this.weather.dark - 0.25 * this.weather.thickness, clamp(fall * 3, 0, 1));
     this.weather.update(dt, this.plane.position, f.speed);
     this.landscape.update(this.plane.position);
@@ -254,7 +254,7 @@ export class Prologue {
   private get line() {
     if (this.farewell) return this.farewell.line;
     if (this.storm.started) return this.storm.line;
-    if (this.remark) return { name: "Lucien", text: this.remark.text };
+    if (this.remark) return { name: "Lucius", text: this.remark.text };
     const s = SCRIPT[this.step];
     if (!s?.who) return null;
     // La consigne reste lisible tant qu'elle n'est pas suivie
@@ -266,12 +266,12 @@ export class Prologue {
     if (!line) return this.hud.setSpeech(null);
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
-    if (line.name === "Henri") { // il est derrière la caméra : sa bulle part du bas de l'écran
+    if (line.name === "Joe") { // il est derrière la caméra : sa bulle part du bas de l'écran
       const at = { x: w * 0.36, y: h * 0.62 };
       return this.hud.setSpeech(line, at, at);
     }
     this.scene.updateTransformMatrix(true);
-    const head = this.cockpit.lucien.getAbsolutePosition();
+    const head = this.cockpit.lucius.getAbsolutePosition();
     const up = this.plane.getDirection(Vector3.Up());
     const p = Vector3.Project(head.add(up.scale(0.16)), Matrix.Identity(), this.scene.getTransformMatrix(), this.camera.viewport.toGlobal(w, h));
     this.hud.setSpeech(line, { x: p.x, y: p.y }, { x: p.x, y: p.y + 160 });

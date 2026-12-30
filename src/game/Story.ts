@@ -9,8 +9,8 @@ import type { Collider } from "./world";
 /**
  * Le fil de l'histoire avec Vasile :
  * seul → il approche → il parle → il guide → il attend à la cabane → le repas est pris.
- * « repart » : Henri ne l'a pas suivi, Vasile rentre et reviendra le lendemain.
- * La première nuit : Henri veille puis s'endort → Vasile fouille ses affaires → la lutte → Vasile est mort → enterré, si Henri le veut.
+ * « repart » : Joe ne l'a pas suivi, Vasile rentre et reviendra le lendemain.
+ * La première nuit : Joe veille puis s'endort → Vasile fouille ses affaires → la lutte → Vasile est mort → enterré, si Joe le veut.
  */
 export type Stage =
   | "seul" | "approche" | "parle" | "guide" | "repart" | "accueil" | "soiree"
@@ -18,9 +18,9 @@ export type Stage =
 
 export interface StorySave {
   stage: Stage;
-  /** Jour à partir duquel Vasile vient chercher Henri. */
+  /** Jour à partir duquel Vasile vient chercher Joe. */
   visitDay: number;
-  /** Henri a fouillé Vasile : il a lu la lettre et pris le sac. */
+  /** Joe a fouillé Vasile : il a lu la lettre et pris le sac. */
   searched: boolean;
 }
 
@@ -29,17 +29,17 @@ export interface StoryContext {
   hours: number;
   day: number;
   time: number;
-  /** Henri est éveillé et vivant. */
+  /** Joe est éveillé et vivant. */
   ready: boolean;
   sleeping: boolean;
-  /** Henri est dans la cabane. */
+  /** Joe est dans la cabane. */
   inside: boolean;
   colliders: Collider[];
 }
 
 export interface StoryHost {
-  henri: Player;
-  /** Henri s'endort sans l'avoir décidé. */
+  joe: Player;
+  /** Joe s'endort sans l'avoir décidé. */
   fallAsleep(): void;
   /** Un bruit le réveille, sans message. */
   wakeUp(): void;
@@ -58,20 +58,20 @@ export interface StoryHost {
 /** Vasile vient dans l'après-midi, assez tôt pour rejoindre la cabane avant la nuit. */
 const VISIT_FROM = 15;
 const VISIT_UNTIL = 17;
-/** Il n'attend plus un Henri qui ne vient pas après ce temps, en heures de jeu. */
+/** Il n'attend plus un Joe qui ne vient pas après ce temps, en heures de jeu. */
 const PATIENCE = 1.5;
 const SPAWN_DISTANCE = 27;
 const TALK_DISTANCE = 2.6;
 /** Temps laissé à chaque réplique, en secondes. */
 const LINE_TIME = 4.2;
 
-/** La garde commence à WATCH_FROM ; sans rien faire, Henri tient environ une heure et demie de jeu (45 s). */
+/** La garde commence à WATCH_FROM ; sans rien faire, Joe tient environ une heure et demie de jeu (45 s). */
 const WATCH_FROM = 20;
 const NIGHT_END = 5;
 const DROWSY_PER_HOUR = 0.5;
 /** Une bûche au poêle le réveille un peu, de moins en moins. */
 const STIR = 0.35;
-/** Vasile attend qu'Henri dorme depuis ce temps, en heures. */
+/** Vasile attend que Joe dorme depuis ce temps, en heures. */
 const DEEP_SLEEP = 1;
 /** La lutte : FIGHT_TIME secondes pour amener la jauge à 1. Environ quatre appuis par seconde suffisent. */
 const FIGHT_TIME = 10;
@@ -97,7 +97,7 @@ export class Story {
   private lines: Line[] = [];
   private spoken: { line: Speech; left: number } | null = null;
   private lineIn = 0;
-  /** Heures passées à attendre Henri, et temps avant de recalculer le chemin. */
+  /** Heures passées à attendre Joe, et temps avant de recalculer le chemin. */
   private waited = 0;
   private repathIn = 0;
   private waiting = false;
@@ -105,7 +105,7 @@ export class Story {
   private saidCargo = false;
 
   searched = false;
-  /** Sommeil qui gagne Henri pendant la garde : à 1, il s'endort. */
+  /** Sommeil qui gagne Joe pendant la garde : à 1, il s'endort. */
   drowsy = 0;
   private watched = 0;
   private stirs = 0;
@@ -123,7 +123,7 @@ export class Story {
   constructor(scene: Scene, terrain: Terrain, private nav: Navigator, private host: StoryHost) {
     this.figure = new Player(scene, terrain, CABIN_DOOR.x, CABIN_DOOR.z, VASILE);
     this.grave = this.buildGrave(scene, terrain);
-    host.henri.wear("satchel");
+    host.joe.wear("satchel");
     this.figure.wear("bag");
     this.show(false);
   }
@@ -135,7 +135,7 @@ export class Story {
   get present() {
     return this.figure.root.isEnabled() && this.stage !== "mort";
   }
-  /** L'histoire tient la scène : Henri ne peut ni marcher ni agir, et l'heure s'arrête. */
+  /** L'histoire tient la scène : Joe ne peut ni marcher ni agir, et l'heure s'arrête. */
   get busy() {
     return this.stage === "fouille" || this.stage === "lutte" || this.fade !== null;
   }
@@ -185,17 +185,17 @@ export class Story {
 
   update(dt: number, c: StoryContext) {
     const { hours, day, time, ready, colliders } = c;
-    const henri = this.host.henri.position;
+    const joe = this.host.joe.position;
     if (this.fade) return this.updateFade(dt);
     this.speak(dt, ready);
     if (this.stage === "mort" || this.stage === "enterre") return;
     if (this.stage === "accueil" || this.stage === "soiree") this.updateNight(c);
     if (this.stage === "seul") {
-      if (ready && day >= this.visitDay && time >= VISIT_FROM && time < VISIT_UNTIL) this.arrive(henri);
+      if (ready && day >= this.visitDay && time >= VISIT_FROM && time < VISIT_UNTIL) this.arrive(joe);
       return;
     }
     const me = this.figure;
-    const distance = Math.hypot(me.position.x - henri.x, me.position.z - henri.z);
+    const distance = Math.hypot(me.position.x - joe.x, me.position.z - joe.z);
     this.repathIn -= dt;
     let pace = 1;
     switch (this.stage) {
@@ -209,18 +209,18 @@ export class Story {
           this.tell(
             vasile("Un aviateur, vivant ! J'ai vu la fumée. Moi, c'est Vasile."),
             vasile("J'ai une cabane plus bas, et de la soupe. Suivez-moi."),
-            "Henri serre la sacoche contre lui.",
+            "Joe serre la sacoche contre lui.",
           );
         } else if (this.waited > PATIENCE) this.leave(day);
-        else this.goTo(henri, 0.7);
+        else this.goTo(joe, 0.7);
         break;
       case "parle":
-        this.face(henri, dt);
+        this.face(joe, dt);
         if (!this.lines.length && this.lineIn <= 0) this.stage = "guide";
         break;
       case "guide":
-        this.guide(henri, distance, hours, day);
-        if (this.waiting) this.face(henri, dt);
+        this.guide(joe, distance, hours, day);
+        if (this.waiting) this.face(joe, dt);
         break;
       case "repart":
         this.goTo(CABIN_DOOR, 1);
@@ -240,26 +240,26 @@ export class Story {
         if (!this.near(VASILE_PLACE, 0.4)) this.goTo(VASILE_PLACE, 1);
         else {
           me.moveTarget = null;
-          this.face(henri, dt);
+          this.face(joe, dt);
         }
     }
     me.update(dt, Vector3.Zero(), colliders, pace);
   }
 
-  /** Henri partage le repas. */
+  /** Joe partage le repas. */
   eatMeal() {
     this.stage = "soiree";
     this.tell(
-      "La soupe est brûlante. Henri n'avait rien mangé d'aussi bon depuis des jours.",
+      "La soupe est brûlante. Joe n'avait rien mangé d'aussi bon depuis des jours.",
       vasile("Une sacoche scellée… Ça doit valoir cher, pour voler par ce temps."),
-      "Vasile se détourne et murmure quelques mots dans une langue qu'Henri ne comprend pas.",
+      "Vasile se détourne et murmure quelques mots dans une langue que Joe ne comprend pas.",
       vasile("Reposez-vous. Demain, je vous montrerai le chemin du col."),
     );
   }
 
   // ---------------------------------------------------------------- la première nuit
 
-  /** La garde : le sommeil gagne Henri, il finit toujours par s'endormir. Vasile attend ce moment. */
+  /** La garde : le sommeil gagne Joe, il finit toujours par s'endormir. Vasile attend ce moment. */
   private updateNight({ hours, time, ready, sleeping, inside }: StoryContext) {
     const night = time >= WATCH_FROM || time < NIGHT_END;
     if (sleeping && inside) {
@@ -282,7 +282,7 @@ export class Story {
       return;
     }
     if (this.lines.length) return; // la soirée n'est pas finie
-    if (this.watched === 0) this.tell("Henri veut veiller, la sacoche contre lui. Nourrir le poêle l'aide à garder les yeux ouverts.");
+    if (this.watched === 0) this.tell("Joe veut veiller, la sacoche contre lui. Nourrir le poêle l'aide à garder les yeux ouverts.");
     const before = this.drowsy;
     this.watched += Math.max(hours, 1e-6);
     this.drowsy += DROWSY_PER_HOUR * (1 + 0.6 * this.watched) * hours;
@@ -293,38 +293,38 @@ export class Story {
     }
   }
 
-  /** Henri vient de nourrir le poêle. */
+  /** Joe vient de nourrir le poêle. */
   stir() {
     if (this.drowsy <= 0) return;
     this.drowsy = Math.max(0, this.drowsy - STIR * 0.75 ** this.stirs++);
   }
 
-  /** Un bruit réveille Henri : Vasile a la sacoche dans les mains. */
+  /** Un bruit réveille Joe : Vasile a la sacoche dans les mains. */
   private startWaking() {
-    const henri = this.host.henri;
+    const joe = this.host.joe;
     this.stage = "fouille";
     this.clock = this.beat = this.drowsy = 0;
     this.lines = [];
     this.spoken = null;
     this.host.wakeUp();
-    henri.teleport(BUNK_SIDE.x, BUNK_SIDE.z);
+    joe.teleport(BUNK_SIDE.x, BUNK_SIDE.z);
     this.figure.teleport(SEARCH_PLACE.x, SEARCH_PLACE.z);
     this.figure.lookAt(VASILE_PLACE);
-    henri.lookAt(SEARCH_PLACE);
-    henri.wear("satchel", false);
+    joe.lookAt(SEARCH_PLACE);
+    joe.wear("satchel", false);
     this.figure.wear("satchel");
   }
 
   private updateWaking(dt: number, distance: number) {
     this.clock += dt;
     const beats: [number, () => void][] = [
-      [0.3, () => this.host.say("Un bruit. Henri ouvre les yeux.")],
+      [0.3, () => this.host.say("Un bruit. Joe ouvre les yeux.")],
       [3, () => this.host.say("Vasile est penché sur ses affaires, la sacoche à la main.")],
       [6.2, () => {
         this.figure.lookAt(BUNK_SIDE);
         this.say(vasile("Vous auriez dû dormir, l'aviateur."));
       }],
-      [8.6, () => (this.figure.moveTarget = this.host.henri.position.clone())],
+      [8.6, () => (this.figure.moveTarget = this.host.joe.position.clone())],
     ];
     while (this.beat < beats.length && this.clock >= beats[this.beat][0]) beats[this.beat++][1]();
     if (this.beat < beats.length || (distance > 0.95 && this.clock < 12)) return;
@@ -340,9 +340,9 @@ export class Story {
   private updateFight(dt: number) {
     this.clock += dt;
     this.grip = clamp(this.grip - GRIP_LOSS * dt, 0, 1);
-    const { henri } = this.host;
-    henri.lookAt(this.figure.position);
-    this.figure.lookAt(henri.position);
+    const { joe } = this.host;
+    joe.lookAt(this.figure.position);
+    this.figure.lookAt(joe.position);
     if (this.clock < FIGHT_TIME) return;
     this.defeats++;
     this.startFade("Tout devient noir…", 3, () => this.startWaking());
@@ -356,15 +356,15 @@ export class Story {
     this.host.thump();
     this.startFade("Le couteau. Puis plus rien, que le vent.", 5, () => {
       this.layBody();
-      this.host.henri.teleport(BESIDE_BODY.x, BESIDE_BODY.z);
-      this.host.henri.lookAt(BODY);
-      this.tell("Vasile ne bouge plus. Henri est seul.");
+      this.host.joe.teleport(BESIDE_BODY.x, BESIDE_BODY.z);
+      this.host.joe.lookAt(BODY);
+      this.tell("Vasile ne bouge plus. Joe est seul.");
     });
   }
 
   private layBody() {
     this.stage = "mort";
-    this.host.henri.wear("satchel");
+    this.host.joe.wear("satchel");
     this.figure.wear("satchel", false);
     this.figure.wear("bag", !this.searched);
     this.show(true);
@@ -373,29 +373,29 @@ export class Story {
   }
 
   private giveBag() {
-    this.host.henri.wear("bag");
+    this.host.joe.wear("bag");
     this.figure.wear("bag", false);
   }
 
-  /** Henri fouille le corps : la lettre et le sac. */
+  /** Joe fouille le corps : la lettre et le sac. */
   search() {
     this.searched = true;
     this.giveBag();
     this.tell(
       "Dans son manteau, une lettre : « Un avion passera avant la fin du mois. Rapportez-moi la sacoche, le pilote importe peu. »",
       "Pas de signature. Au dos, d'une autre main : « L'homme au manteau gris paiera à l'aérodrome. »",
-      "Henri prend le sac de Vasile. Il pourra porter deux fois plus de bois.",
+      "Joe prend le sac de Vasile. Il pourra porter deux fois plus de bois.",
     );
   }
 
   /** Deux heures de travail dans la terre gelée. */
   startBurial() {
     this.lines = [];
-    this.startFade("Henri creuse longtemps la terre gelée.", 4.5, () => {
+    this.startFade("Joe creuse longtemps la terre gelée.", 4.5, () => {
       this.host.passHours(2);
       this.bury();
-      this.host.henri.teleport(BESIDE_GRAVE.x, BESIDE_GRAVE.z);
-      this.host.henri.lookAt(GRAVE);
+      this.host.joe.teleport(BESIDE_GRAVE.x, BESIDE_GRAVE.z);
+      this.host.joe.lookAt(GRAVE);
       this.tell("Une croix de branches. Il avait partagé sa soupe, quand même.");
     });
   }
@@ -438,7 +438,7 @@ export class Story {
     return grave;
   }
 
-  private guide(henri: Vector3, distance: number, hours: number, day: number) {
+  private guide(joe: Vector3, distance: number, hours: number, day: number) {
     const me = this.figure;
     if (this.near(CABIN_DOOR, 0.6)) {
       this.stage = "accueil";
@@ -447,7 +447,7 @@ export class Story {
       this.tell(vasile("Entrez vous réchauffer. La soupe est sur la table."));
       return;
     }
-    // Il s'arrête dès qu'Henri traîne, et repart quand il revient
+    // Il s'arrête dès que Joe traîne, et repart quand il revient
     if (this.waiting ? distance < 6 : distance < 10) {
       this.waiting = false;
       this.waited = 0;
@@ -472,22 +472,22 @@ export class Story {
     this.tell(vasile("Et votre cargaison ? Elle a brûlé avec l'avion ?"));
   }
 
-  /** Il vient de la cabane par le sentier, ou du plateau si Henri est déjà tout près de chez lui. */
-  private arrive(henri: Vector3) {
-    let path = this.nav.path(CABIN_DOOR, henri);
+  /** Il vient de la cabane par le sentier, ou du plateau si Joe est déjà tout près de chez lui. */
+  private arrive(joe: Vector3) {
+    let path = this.nav.path(CABIN_DOOR, joe);
     let from = new Vector3(CABIN_DOOR.x, 0, CABIN_DOOR.z);
-    if (Vector3.Distance(from, new Vector3(henri.x, 0, henri.z)) < SPAWN_DISTANCE) {
+    if (Vector3.Distance(from, new Vector3(joe.x, 0, joe.z)) < SPAWN_DISTANCE) {
       from = new Vector3(-50, 0, 2);
-      path = this.nav.path(from, henri);
+      path = this.nav.path(from, joe);
     }
-    // Le point du chemin où il entre tout juste hors de la vue d'Henri
+    // Le point du chemin où il entre tout juste hors de la vue de Joe
     const points = [from, ...path];
     let spot = from;
     search: for (let i = 1; i < points.length; i++) {
       const length = Vector3.Distance(points[i - 1], points[i]);
       for (let d = 0; d < length; d += 0.5) {
         const p = Vector3.Lerp(points[i - 1], points[i], d / length);
-        if (Math.hypot(p.x - henri.x, p.z - henri.z) < SPAWN_DISTANCE) break search;
+        if (Math.hypot(p.x - joe.x, p.z - joe.z) < SPAWN_DISTANCE) break search;
         spot = p;
       }
     }
@@ -530,7 +530,7 @@ export class Story {
   }
 
   private speak(dt: number, ready: boolean) {
-    if (!ready) return; // rien ne se dit pendant qu'Henri dort
+    if (!ready) return; // rien ne se dit pendant que Joe dort
     if (this.spoken && (this.spoken.left -= dt) <= 0) this.spoken = null;
     this.lineIn -= dt;
     if (this.lineIn > 0 || !this.lines.length) return;

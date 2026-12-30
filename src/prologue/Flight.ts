@@ -14,7 +14,7 @@ const MAX_PITCH = 0.24;
 /** Écart de cap toléré avant que le vent ne ramène l'avion, en radians. */
 const DRIFT = 0.6;
 const CEILING = 2750;
-/** Hauteur au-dessus du sol sous laquelle Henri redresse de lui-même. */
+/** Hauteur au-dessus du sol sous laquelle Joe redresse de lui-même. */
 const FLOOR = 170;
 
 /** Vol simplifié : l'avion a de l'inertie et se remet à plat tout seul. On ne peut pas s'écraser. */
