@@ -3,7 +3,7 @@ import { expect, test, type GameDriver } from "./game";
 const DARK_SPOTS = [[-14, 10], [15, 15], [-20, -12], [22, -4]] as const;
 const KEYS = ["KeyW", "KeyD", "KeyS", "KeyA"];
 
-/** Henri marche 5 s dans chaque direction ; renvoie la plus petite distance à un rôdeur et les délais grognement-morsure. */
+/** Joe marche 5 s dans chaque direction ; renvoie la plus petite distance à un rôdeur et les délais grognement-morsure. */
 async function walkAround(game: GameDriver) {
   let closest = Infinity;
   const reactions: number[] = [];
@@ -79,7 +79,7 @@ test.describe("9. L'IA des loups", () => {
       expect(r.longestStop, "secondes coincé sur place").toBeLessThan(3);
     });
 
-    test(`Henri qui marche n'est jamais frôlé par un rôdeur et entend venir la charge (graine ${seed})`, async ({ game }) => {
+    test(`Joe qui marche n'est jamais frôlé par un rôdeur et entend venir la charge (graine ${seed})`, async ({ game }) => {
       if (seed > 1) await game.open(seed);
       await game.call((p) => { p.setHour(21); p.setFuel(0); p.teleport(-14, 10); p.spawnWolves(4); });
       for (const [x, z] of DARK_SPOTS) {
@@ -91,7 +91,7 @@ test.describe("9. L'IA des loups", () => {
       }
     });
 
-    test(`la torche tient les loups à distance d'Henri en marche (graine ${seed})`, async ({ game }) => {
+    test(`la torche tient les loups à distance de Joe en marche (graine ${seed})`, async ({ game }) => {
       if (seed > 1) await game.open(seed);
       await game.call((p) => { p.setHour(21); p.teleport(1.4, 0.6); p.spawnWolves(4); });
       for (const [x, z] of DARK_SPOTS) {
@@ -108,7 +108,7 @@ test.describe("9. L'IA des loups", () => {
     });
   }
 
-  test("dans le cercle de lumière, même tout au bord, Henri n'est pas mordu", async ({ game }) => {
+  test("dans le cercle de lumière, même tout au bord, Joe n'est pas mordu", async ({ game }) => {
     const bites = await game.call((p) => {
       p.setHour(21);
       p.spawnWolves(1);
@@ -129,7 +129,7 @@ test.describe("9. L'IA des loups", () => {
     expect(bites).toBe(0);
   });
 
-  test("Henri revient dans la lumière pendant une charge : le loup renonce et jappe", async ({ game }) => {
+  test("Joe revient dans la lumière pendant une charge : le loup renonce et jappe", async ({ game }) => {
     const r = await game.call((p) => {
       p.setHour(21);
       p.setFuel(70);
@@ -171,7 +171,7 @@ test.describe("9. L'IA des loups", () => {
     expect(times[11], "temps le plus long").toBeLessThan(14);
   });
 
-  test("la meute n'apparaît pas sur Henri, et disparaît vite en fuyant, même au bord du monde", async ({ game }) => {
+  test("la meute n'apparaît pas sur Joe, et disparaît vite en fuyant, même au bord du monde", async ({ game }) => {
     const r = await game.call((p) => {
       let nearest = Infinity;
       let slowest = 0;
@@ -184,7 +184,7 @@ test.describe("9. L'IA des loups", () => {
           p.teleport(x, z);
           p.spawnWolves(4);
           for (const w of p.wolves()) nearest = Math.min(nearest, w.distance);
-          // Juste derrière Henri, côté crête : le pire cas pour fuir
+          // Juste derrière Joe, côté crête : le pire cas pour fuir
           for (let i = 0; i < 4; i++) p.setWolf(i, { x: x * 1.1 + (i % 2 ? 3 : -3), z: z * 1.1 + (i > 1 ? 3 : -3) });
           p.setHour(8);
           let t = 0;
@@ -209,7 +209,7 @@ test.describe("9. L'IA des loups", () => {
       const dx = p.screenPoint(me.x + 1, me.z).x - o.x;
       const dz = p.screenPoint(me.x, me.z + 1).x - o.x;
       const n = Math.hypot(dx, dz);
-      // Deux loups à gauche, deux à droite : le centre de la meute tombe sur Henri.
+      // Deux loups à gauche, deux à droite : le centre de la meute tombe sur Joe.
       for (let i = 0; i < 2400; i++) { // 240 s, soit 8 h de jeu : plusieurs hurlements
         p.setFuel(70);
         for (let k = 0; k < 4; k++) {
@@ -233,7 +233,7 @@ test.describe("9. L'IA des loups", () => {
     expect(await game.call((p) => p.sounds("yelp").length)).toBe(4);
   });
 
-  test("Henri dort sans être mordu tant que le feu brûle", async ({ game }) => {
+  test("Joe dort sans être mordu tant que le feu brûle", async ({ game }) => {
     await game.call((p) => { p.setHour(21); p.teleport(1.4, 0.6); p.setFuel(100); p.spawnWolves(4); p.step(5); });
     await game.setGauges({ warmth: 100, food: 100, energy: 10, health: 100 });
     await game.press("KeyV");

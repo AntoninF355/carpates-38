@@ -71,7 +71,7 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
           x: fire.position.x, z: fire.position.z, fuel: fire.fuel, strength: fire.strength,
           heat: fire.heatAt(p.position), safeRadius: game["fireRadius"],
         },
-        /** Tous les foyers : le camp, puis la cabane. `fire` est le plus proche d'Henri. */
+        /** Tous les foyers : le camp, puis la cabane. `fire` est le plus proche de Joe. */
         fires: game["fires"].map((f) => ({ x: f.position.x, z: f.position.z, fuel: f.fuel })),
         lastFire: game["lastFire"],
         inside: game["inside"],
@@ -120,7 +120,7 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
       throw new Error(`Aucun endroit dégagé sur ${clearance} unités`);
     },
 
-    /** Reprend l'histoire à une étape, Henri dans la cabane. */
+    /** Reprend l'histoire à une étape, Joe dans la cabane. */
     setStory(stage: Stage, searched = false) {
       const { x, z } = CABIN_ENTRY;
       game["story"].restore({ stage, visitDay: 1, searched });
@@ -136,7 +136,7 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
       return worldEdge(x, z).distance;
     },
 
-    /** Enferme un point derrière un anneau d'obstacles : Henri ne peut plus l'atteindre. */
+    /** Enferme un point derrière un anneau d'obstacles : Joe ne peut plus l'atteindre. */
     enclose(x: number, z: number, radius: number) {
       const ring = Array.from({ length: 24 }, (_, i) => {
         const a = (i / 24) * Math.PI * 2;
@@ -167,7 +167,8 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
       return {
         step: p.step, x, z, altitude, heading, bank, pitch, speed, tooLow, drifting,
         ground: groundAt(x, z), readings: p.readings!, storm: p.storm.beat?.name ?? null, choices: { ...p.storm.choices },
-        view: p["weather"].view, front: p["weather"].front, grip: p.flight.grip, crashed: p.storm.crashed, hint: document.getElementById("flight-hint")!.textContent!,
+        view: p["weather"].view, front: p["weather"].front, grip: p.flight.grip,
+        farewell: p.farewell?.moment?.name ?? null, luciusAlive: p.farewell?.alive ?? true, crashed: p.storm.crashed, hint: document.getElementById("flight-hint")!.textContent!,
       };
     },
     /** Dans la direction du soleil : distance du relief qui le cache (null s'il est dégagé) et distance du soleil. */
@@ -192,6 +193,10 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
       const i = BEATS.findIndex((b) => b.name === beat);
       if (i < 0) throw new Error(`Moment inconnu : ${beat}`);
       prologue()?.skipToStorm(i);
+    },
+    /** Va droit à l'épave, juste après la chute. */
+    farewell() {
+      prologue()?.skipToFarewell();
     },
     /** Place l'avion pour essayer une situation. */
     setFlight(values: { x?: number; z?: number; altitude?: number; heading?: number }) {
@@ -235,7 +240,7 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
       game.simulate(0);
     },
 
-    /** Fait marcher Henri vers un point, comme un clic au sol. */
+    /** Fait marcher Joe vers un point, comme un clic au sol. */
     walkTo(x: number, z: number) {
       game["walkTo"](new Vector3(x, 0, z));
     },

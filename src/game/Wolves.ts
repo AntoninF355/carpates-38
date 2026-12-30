@@ -4,12 +4,12 @@ import { clamp, lowPoly, mergeParts } from "./util";
 import type { Collider } from "./world";
 
 const PROWL_SPEED = 3.4;
-const CHARGE_SPEED = 5.8; // plus rapide qu'Henri (3.2) : on ne fuit pas un loup, on se protège
+const CHARGE_SPEED = 5.8; // plus rapide que Joe (3.2) : on ne fuit pas un loup, on se protège
 const FLEE_SPEED = 7;
 const BITE_RANGE = 1.2;
-/** Distance qu'un loup garde avec Henri quand il rôde : le temps de réagir à une charge. */
+/** Distance qu'un loup garde avec Joe quand il rôde : le temps de réagir à une charge. */
 const PROWL_DISTANCE = 7;
-/** Répit laissé à Henri entre deux attaques, en secondes. */
+/** Répit laissé à Joe entre deux attaques, en secondes. */
 const ATTACK_PAUSE = 10;
 /** De combien la ronde se resserre quand le feu de camp se meurt. */
 const LOW_FIRE_APPROACH = 2.5;
@@ -17,7 +17,7 @@ const LOW_FIRE_APPROACH = 2.5;
 const WOLF_RADIUS = 1.85;
 /** Les loups en fuite ne sortent pas plus loin de la zone praticable : au-delà, le relief s'arrête. */
 const FLEE_LIMIT = 20;
-/** Une meute n'apparaît jamais plus près d'Henri. */
+/** Une meute n'apparaît jamais plus près de Joe. */
 const MIN_SPAWN_DISTANCE = 20;
 export const BITE_DAMAGE = 12;
 
@@ -72,7 +72,7 @@ function makeWolfBody(scene: Scene): Mesh {
   return body;
 }
 
-/** 0 : feu bien nourri, ou Henri loin du camp. 1 : Henri près de braises ou d'un feu éteint. */
+/** 0 : feu bien nourri, ou Joe loin du camp. 1 : Joe près de braises ou d'un feu éteint. */
 function lowFire(ctx: PackContext) {
   if (Math.hypot(ctx.player.x - ctx.fire.x, ctx.player.z - ctx.fire.z) > 8) return 0;
   return clamp((8 - ctx.fireRadius) / 3.25, 0, 1); // la lumière porte de 4,75 (braises) à 8 (feu plein)
@@ -214,7 +214,7 @@ export class Wolf {
       }
     }
 
-    // Zones interdites : autour d'Henri (torche, distance de ronde) et, plus forte encore, la lumière du feu.
+    // Zones interdites : autour de Joe (torche, distance de ronde) et, plus forte encore, la lumière du feu.
     const zones: Collider[] = [];
     const aroundPlayer = this.state === "prowl" ? PROWL_DISTANCE : ctx.torchRadius;
     if (aroundPlayer > 0) zones.push({ x: ctx.player.x, z: ctx.player.z, r: aroundPlayer });
@@ -356,7 +356,7 @@ export class Wolf {
   }
 }
 
-/** Meute : apparaît la nuit, rôde, attaque quand Henri n'est pas protégé, fuit au lever du jour. */
+/** Meute : apparaît la nuit, rôde, attaque quand Joe n'est pas protégé, fuit au lever du jour. */
 export class WolfPack {
   wolves: Wolf[] = [];
   /** Temps restant avant que la meute puisse attaquer de nouveau. */

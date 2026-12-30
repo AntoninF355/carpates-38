@@ -18,7 +18,7 @@ async function resume(game: GameDriver) {
 }
 
 test.describe("12. Sauvegarder au feu de camp", () => {
-  test("après une fermeture, Henri retrouve sa partie", async ({ game }) => {
+  test("après une fermeture, Joe retrouve sa partie", async ({ game }) => {
     await game.call((p) => { p.setHour(14); p.setHour(13); }); // le lendemain
     // Un fagot ramassé, un églantier cueilli et l'épave fouillée
     const used = await game.call((p) => (["wood", "bush", "wreck"] as const).map((k) => p.nearby(99, k)[0]));

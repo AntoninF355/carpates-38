@@ -82,7 +82,7 @@ test.describe("10. Équilibrage de la survie", () => {
       const from = p.state().time.now;
       while (p.state().sleeping && p.state().time.now < from + 1) p.step(1 / 30);
       const gained = p.state().gauges.energy - 10;
-      p.setFuel(0); // réveille Henri pour la mesure suivante
+      p.setFuel(0); // réveille Joe pour la mesure suivante
       p.step(0.1);
       return gained;
     }, fuel);

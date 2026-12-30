@@ -47,7 +47,7 @@ export class DayNight {
     return `Jour ${this.day} · ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   }
 
-  /** `center` : le soleil suit Henri, pour que les ombres couvrent toujours ce qui l'entoure. */
+  /** `center` : le soleil suit Joe, pour que les ombres couvrent toujours ce qui l'entoure. */
   update(cameraRadius: number, center: Vector3) {
     const angle = ((this.time - 6) / 12) * Math.PI; // 0 à 6 h, π/2 à midi, π à 18 h
     const sinE = Math.sin(angle);

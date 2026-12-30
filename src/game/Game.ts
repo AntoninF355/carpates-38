@@ -47,7 +47,7 @@ const HIGHLIGHT = new Color3(1, 0.45, 0.05);
 const SAVE_EVERY = 10;
 const SAVE_NOTICE = 45;
 
-/** Le soleil ne projette que les ombres à cette distance d'Henri : tout ce que l'écran peut montrer. */
+/** Le soleil ne projette que les ombres à cette distance de Joe : tout ce que l'écran peut montrer. */
 const SHADOW_DISTANCE = 62;
 
 /** Lieux dont la découverte s'annonce une seule fois par partie. */
@@ -60,10 +60,10 @@ const PLACES: { id: string; text: string; near: (x: number, z: number) => boolea
 const SLEEP_SPEED = 40; // le temps passe 40 fois plus vite pendant le sommeil
 /** De la plus grave à la moins grave : c'est l'ordre d'affichage quand plusieurs alertes tombent ensemble. */
 const WARNINGS: Record<Gauge, string> = {
-  health: "Henri est au bord de l'épuisement.",
-  warmth: "Henri grelotte. Il lui faut un feu.",
-  food: "Henri a faim.",
-  energy: "Henri tombe de fatigue.",
+  health: "Joe est au bord de l'épuisement.",
+  warmth: "Joe grelotte. Il lui faut un feu.",
+  food: "Joe a faim.",
+  energy: "Joe tombe de fatigue.",
 };
 
 export class Game {
@@ -78,25 +78,25 @@ export class Game {
   /** Foyer que la lumière éclaire, et temps écoulé pour la faire vaciller. */
   private litFire: Campfire | null = null;
   private flicker = 0;
-  /** Rang du dernier foyer où Henri s'est réchauffé : il y reprend après sa mort. */
+  /** Rang du dernier foyer où Joe s'est réchauffé : il y reprend après sa mort. */
   private lastFire = 0;
   private found = new Set<string>();
   private snow: Snow;
   private prints: Footprints;
-  /** Ce qui peut cacher Henri : sapins et cabane. */
+  /** Ce qui peut cacher Joe : sapins et cabane. */
   private occluders: Tree[];
   private colliders: Collider[];
-  /** Obstacles d'Henri et de Vasile (la porte n'en est un que fermée à clé), et des loups (toujours). */
+  /** Obstacles de Joe et de Vasile (la porte n'en est un que fermée à clé), et des loups (toujours). */
   private walkColliders: Collider[] = [];
   private wolfColliders: Collider[] = [];
   private nav = new Navigator();
   private cabin: Cabin;
   private story: Story;
-  /** Henri est dans la cabane. */
+  /** Joe est dans la cabane. */
   private inside = false;
   private sunShadow: ShadowGenerator;
   private casters: AbstractMesh[];
-  /** Où se trouvait Henri quand la liste des ombres a été refaite. */
+  /** Où se trouvait Joe quand la liste des ombres a été refaite. */
   private shadowCenter: Vector3 | null = null;
   private marker: Mesh;
   private markerLife = 0;
@@ -167,7 +167,7 @@ export class Game {
     const particleTex = radialTexture(scene, "soft");
     this.fires = [
       new Campfire(scene, this.terrain, { ...CAMP, fuel: 60, wake: { x: CAMP.x + 2.2, z: CAMP.z + 1.2 } }, particleTex),
-      // Éteints : à Henri d'apporter du bois au premier, Vasile allume le second
+      // Éteints : à Joe d'apporter du bois au premier, Vasile allume le second
       new Campfire(scene, this.terrain, { ...CABIN_FIRE, fuel: 0, wake: { x: CABIN_FIRE.x + 2.2, z: CABIN_FIRE.z + 1.2 } }, particleTex),
       new Campfire(scene, this.terrain, { ...STOVE, fuel: 0, stove: true, wake: { x: STOVE.x, z: STOVE.z - 1.6 } }, particleTex),
     ];
@@ -181,7 +181,7 @@ export class Game {
     this.wolfColliders = [...this.colliders, ...this.cabin.doorColliders];
     this.setWalkColliders(this.wolfColliders);
     this.story = new Story(scene, this.terrain, this.nav, {
-      henri: this.player,
+      joe: this.player,
       fallAsleep: () => this.fallAsleep(),
       wakeUp: () => (this.sleeping = false),
       tendStove: (fuel) => (this.stove.fuel = Math.max(this.stove.fuel, fuel)),
@@ -232,7 +232,7 @@ export class Game {
     this.started = true;
     this.sound.unlock();
     this.canvas.focus();
-    if (save) this.hud.say("Henri reprend ses esprits près du feu.");
+    if (save) this.hud.say("Joe reprend ses esprits près du feu.");
     else {
       this.hud.say("Le blizzard s'est calmé. Il faudra garder ce feu en vie toute la nuit.", 6);
       this.save();
@@ -241,7 +241,7 @@ export class Game {
 
   // ---------------------------------------------------------------- sauvegarde
 
-  /** Le foyer le plus proche d'Henri : le seul qui compte pour lui, car les foyers sont loin les uns des autres. */
+  /** Le foyer le plus proche de Joe : le seul qui compte pour lui, car les foyers sont loin les uns des autres. */
   private get fire(): Campfire {
     if (this.inside) return this.stove; // les murs séparent le poêle des feux du dehors
     const d = (f: Campfire) => Math.hypot(f.position.x - this.player.position.x, f.position.z - this.player.position.z);
@@ -252,7 +252,7 @@ export class Game {
     return this.fires[this.fires.length - 1];
   }
 
-  /** Henri ne peut rien faire : il dort, il est mort, ou l'histoire tient la scène. */
+  /** Joe ne peut rien faire : il dort, il est mort, ou l'histoire tient la scène. */
   private get idle() {
     return this.sleeping || this.dead || this.story.busy;
   }
@@ -269,7 +269,7 @@ export class Game {
     this.stove.fuel = Math.max(this.stove.fuel, 80);
   }
 
-  /** Mène Henri vers un point, en contournant ce qui barre la route. */
+  /** Mène Joe vers un point, en contournant ce qui barre la route. */
   private walkTo(p: Vector3) {
     this.player.follow(this.nav.path(this.player.position, p));
   }
@@ -300,7 +300,7 @@ export class Game {
     this.fireLight.update(near, this.flicker, daylight);
   }
 
-  /** Refait la liste des ombres quand Henri a marché : tout le monde à la fois serait lent et flou. */
+  /** Refait la liste des ombres quand Joe a marché : tout le monde à la fois serait lent et flou. */
   private updateShadowCasters() {
     const p = this.player.position;
     if (this.shadowCenter && Vector3.Distance(p, this.shadowCenter) < 6) return;
@@ -321,7 +321,7 @@ export class Game {
     }
   }
 
-  /** Un feu allumé assez proche pour réchauffer Henri : c'est là que la partie s'enregistre. */
+  /** Un feu allumé assez proche pour réchauffer Joe : c'est là que la partie s'enregistre. */
   private updateSave(dt: number) {
     this.saveIn -= dt;
     this.noticeIn -= dt;
@@ -488,7 +488,7 @@ export class Game {
     const inv = this.survival.inventory;
     switch (item.kind) {
       case "wood":
-        if (inv.wood >= maxWood(inv)) return this.hud.reply("Henri ne peut pas porter plus de bois.");
+        if (inv.wood >= maxWood(inv)) return this.hud.reply("Joe ne peut pas porter plus de bois.");
         inv.wood++;
         this.sound.pickUp();
         this.hud.gain("+1 bois", this.toScreen(this.player.position, 2.1));
@@ -507,7 +507,7 @@ export class Game {
         this.hud.say("Trois rations et le pistolet lance-fusées, avec deux fusées.", 5);
         break;
       case "fire": {
-        if (inv.wood <= 0) return this.hud.reply("Henri n'a pas de bois sec.");
+        if (inv.wood <= 0) return this.hud.reply("Joe n'a pas de bois sec.");
         const fuelBefore = this.fire.fuel;
         const wasOut = fuelBefore <= 0;
         if (!this.fire.addWood()) return this.hud.reply("Le feu est bien nourri.");
@@ -534,7 +534,7 @@ export class Game {
         break;
       case "cabin":
         if (this.cabin.unlocked) break;
-        this.hud.reply("Henri frappe. Personne ne répond, et la porte est verrouillée.");
+        this.hud.reply("Joe frappe. Personne ne répond, et la porte est verrouillée.");
         break;
     }
   }
@@ -542,7 +542,7 @@ export class Game {
   /** Un églantier déjà cueilli ou l'épave déjà fouillée : le dire plutôt que de rester muet. */
   private sayIfSpent(item: Interactable | null) {
     if (item?.kind === "bush") this.hud.reply("Il n'y a plus rien à cueillir ici.");
-    if (item?.kind === "wreck") this.hud.reply("Henri a déjà fouillé l'épave.");
+    if (item?.kind === "wreck") this.hud.reply("Joe a déjà fouillé l'épave.");
   }
 
   /** Masque un objet ramassé ; il réapparaît après `hours` heures de jeu. */
@@ -571,9 +571,9 @@ export class Game {
   private eat() {
     if (this.idle) return;
     const s = this.survival;
-    if (s.food >= 98) return this.hud.reply("Henri n'a pas faim.");
+    if (s.food >= 98) return this.hud.reply("Joe n'a pas faim.");
     const what = s.eat();
-    this.hud.reply(what ? `Henri mange ${what}.` : "Il n'y a plus rien à manger.");
+    this.hud.reply(what ? `Joe mange ${what}.` : "Il n'y a plus rien à manger.");
   }
 
   private trySleep() {
@@ -581,7 +581,7 @@ export class Game {
     if (this.fire.dying && this.fire.heatAt(this.player.position) > 0) return this.hud.say("Le feu est trop faible pour dormir.");
     if (this.fire.heatAt(this.player.position) <= 0)
       return this.hud.reply(this.fire.fuel > 0 ? "Pas question de dormir loin du feu." : "Dormir sans feu, c'est ne pas se réveiller.");
-    if (this.survival.energy > 85) return this.hud.reply("Henri n'a pas sommeil.");
+    if (this.survival.energy > 85) return this.hud.reply("Joe n'a pas sommeil.");
     this.fallAsleep();
   }
 
@@ -592,7 +592,7 @@ export class Game {
     this.pending = null;
   }
 
-  /** Des heures de travail pendant un écran noir : le temps, les feux et les forces d'Henri avancent d'un coup. */
+  /** Des heures de travail pendant un écran noir : le temps, les feux et les forces de Joe avancent d'un coup. */
   private passHours(hours: number) {
     this.dayNight.addHours(hours);
     for (const f of this.fires) f.burn(hours);
@@ -603,9 +603,9 @@ export class Game {
   private updateSleep(hours: number, daylight: number) {
     this.sleptHours += hours;
     const s = this.survival;
-    if (this.fire.dying) return this.wake("Le froid réveille Henri : le feu va s'éteindre.");
-    if (s.warmth < 15) return this.wake("Le froid réveille Henri. Le feu s'est éteint ?");
-    if (s.energy >= 99 && (daylight > 0.3 || this.sleptHours >= 9)) this.wake("Henri se réveille, engourdi.");
+    if (this.fire.dying) return this.wake("Le froid réveille Joe : le feu va s'éteindre.");
+    if (s.warmth < 15) return this.wake("Le froid réveille Joe. Le feu s'est éteint ?");
+    if (s.energy >= 99 && (daylight > 0.3 || this.sleptHours >= 9)) this.wake("Joe se réveille, engourdi.");
   }
 
   private wake(message: string) {
@@ -632,7 +632,7 @@ export class Game {
     this.pack.scareAll();
     this.player.teleport(fire.place.wake.x, fire.place.wake.z);
     this.hud.setDead(false);
-    this.hud.say("Henri reprend ses esprits près du feu.");
+    this.hud.say("Joe reprend ses esprits près du feu.");
   }
 
   private checkWarnings() {
@@ -656,7 +656,7 @@ export class Game {
       this.interact(p);
     } else if (!this.player.moveTarget) {
       this.pending = null; // bloqué en chemin
-      this.hud.reply("Henri n'arrive pas à l'atteindre d'ici.");
+      this.hud.reply("Joe n'arrive pas à l'atteindre d'ici.");
     }
   }
 
@@ -734,14 +734,14 @@ export class Game {
     this.sound.snarl(pan);
     if (this.sleeping) {
       this.sleeping = false;
-      this.hud.say("Un loup ! Henri se réveille en sursaut.");
+      this.hud.say("Un loup ! Joe se réveille en sursaut.");
     } else if (!this.bitten) {
-      this.hud.say("Un loup a mordu Henri ! Vite, près du feu.");
+      this.hud.say("Un loup a mordu Joe ! Vite, près du feu.");
     }
     this.bitten = true;
   }
 
-  /** Position sonore et visuelle d'une source par rapport à Henri et à la caméra. */
+  /** Position sonore et visuelle d'une source par rapport à Joe et à la caméra. */
   private spatial(pos: Vector3) {
     const p = this.player.position;
     const rx = pos.x - p.x;
@@ -771,10 +771,10 @@ export class Game {
     if (this.torch.lit) return this.hud.reply("La torche brûle déjà.");
     const d = Vector3.Distance(this.player.position, this.fire.position);
     if (this.fire.strength <= 0 || d > 2.2) return this.hud.reply("Il faut allumer la torche au feu.");
-    if (this.survival.inventory.wood <= 0) return this.hud.reply("Henri n'a pas de branche à allumer.");
+    if (this.survival.inventory.wood <= 0) return this.hud.reply("Joe n'a pas de branche à allumer.");
     this.survival.inventory.wood--;
     this.torch.ignite();
-    this.hud.reply("Henri allume une torche.");
+    this.hud.reply("Joe allume une torche.");
   }
 
   private fireFlare() {
@@ -869,7 +869,7 @@ export class Game {
   }
 
   /** Position à l'écran (pixels CSS) d'un point du monde, relevé de `height`. */
-  /** La bulle suit celui qui parle, sans cacher Henri. */
+  /** La bulle suit celui qui parle, sans cacher Joe. */
   private updateSpeech() {
     const line = this.started && !this.sleeping && !this.dead ? this.story.speech : null;
     if (!line) return this.hud.setSpeech(null);
@@ -932,7 +932,7 @@ export class Game {
     }
     if (item?.available) {
       this.pending = item;
-      this.pointerHeld = false; // un tremblement de la souris ne doit pas faire repartir Henri
+      this.pointerHeld = false; // un tremblement de la souris ne doit pas faire repartir Joe
       this.walkTo(item.position);
       this.showMarker(item.position);
       return;
@@ -954,7 +954,7 @@ export class Game {
   private bindInput() {
     window.addEventListener("keydown", (e) => {
       if (!this.started) return;
-      // Raccourcis du navigateur (Cmd+S…) : sur Mac la touche relâchée n'est jamais signalée, Henri marcherait sans fin.
+      // Raccourcis du navigateur (Cmd+S…) : sur Mac la touche relâchée n'est jamais signalée, Joe marcherait sans fin.
       if (e.metaKey || e.ctrlKey) return this.keys.clear();
       this.keys.add(e.code);
       if (e.repeat) return;
@@ -963,7 +963,7 @@ export class Game {
         case "KeyE": this.cam.rotate(1); break;
         case "KeyF": this.story.fighting ? this.story.struggle() : this.interact(); break;
         case "KeyR": this.eat(); break;
-        case "KeyV": this.sleeping ? this.wake("Henri se force à se lever.") : this.trySleep(); break;
+        case "KeyV": this.sleeping ? this.wake("Joe se force à se lever.") : this.trySleep(); break;
         case "KeyG": this.lightTorch(); break;
         case "KeyX": this.fireFlare(); break;
       }

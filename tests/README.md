@@ -32,8 +32,9 @@ playtest.spawnWolves(3)
 playtest.texts()            // indication en bas et bulle de dialogue
 playtest.flight()           // le vol du prologue ; null au sol
 playtest.fly(10)            // simule 10 s de vol
+playtest.farewell()         // va droit à l'épave, juste après la chute
 playtest.storm("boussole")  // va droit à un moment de la tempête (liste dans src/prologue/Storm.ts)
-playtest.setStory("soiree")  // seul, soiree, mort… : Henri dans la cabane à cette étape
+playtest.setStory("soiree")  // seul, soiree, mort… : Joe dans la cabane à cette étape
 ```
 
 `PORT=4181 npm test` permet de lancer la suite dans plusieurs worktrees à la fois.

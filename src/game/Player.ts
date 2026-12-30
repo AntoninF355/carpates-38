@@ -16,10 +16,10 @@ export interface Outfit {
 }
 /** Ce qu'un personnage porte ou quitte en cours de partie : la sacoche scellée à la hanche, le sac de toile au dos. */
 export type Gear = "satchel" | "bag";
-export const HENRI: Outfit = { coat: "#6a4428", legs: "#3a3f45", cap: "#3d2b1d", scarf: "#e8e2d0", goggles: true };
+export const JOE: Outfit = { coat: "#6a4428", legs: "#3a3f45", cap: "#3d2b1d", scarf: "#e8e2d0", goggles: true };
 export const VASILE: Outfit = { coat: "#8b7a5e", legs: "#40382e", cap: "#4d4a48", scarf: "#5b6650", beard: "#8c867c", long: true };
 
-/** Un personnage qui marche (Henri ou Vasile) : modèle low-poly provisoire, déplacement et collisions simples. */
+/** Un personnage qui marche (Joe ou Vasile) : modèle low-poly provisoire, déplacement et collisions simples. */
 export class Player {
   readonly root: TransformNode;
   readonly meshes: AbstractMesh[] = [];
@@ -40,7 +40,7 @@ export class Player {
   private stalled = 0;
   private lastTarget: Vector3 | null = null;
 
-  constructor(scene: Scene, private terrain: Terrain, x: number, z: number, outfit = HENRI) {
+  constructor(scene: Scene, private terrain: Terrain, x: number, z: number, outfit = JOE) {
     this.root = new TransformNode("player", scene);
     this.visual = new TransformNode("playerVisual", scene);
     this.visual.parent = this.root;
@@ -71,7 +71,7 @@ export class Player {
     if (outfit.goggles) extra(0.3, 0.08, 0.08, [0, 1.82, 0.17], "#9b8650");
     if (outfit.beard) extra(0.26, 0.24, 0.14, [0, 1.6, 0.16], outfit.beard);
 
-    const body = mergeParts("henri", [boots, legs, torso, scarf, head, cap, ...extras], scene);
+    const body = mergeParts("joe", [boots, legs, torso, scarf, head, cap, ...extras], scene);
     body.parent = this.visual;
 
     const arm = (side: number) => {
@@ -159,7 +159,7 @@ export class Player {
         this.stalled = 0;
         this.lastTarget = this.moveTarget;
       } else this.stalled += dt;
-      // Contourner peut éloigner un moment ; au-delà de 2 s sans progrès, Henri renonce.
+      // Contourner peut éloigner un moment ; au-delà de 2 s sans progrès, Joe renonce.
       if (dist < 0.15 || this.stalled > 2) this.moveTarget = null;
       else dir = this.steer(this.moveTarget, d.scale(1 / dist), dist, colliders);
     }
@@ -220,7 +220,7 @@ export class Player {
     return new Vector3(ux * Math.cos(a) + uz * Math.sin(a), 0, uz * Math.cos(a) - ux * Math.sin(a));
   }
 
-  /** Place Henri à un endroit précis (réapparition). */
+  /** Place Joe à un endroit précis (réapparition). */
   teleport(x: number, z: number) {
     this.position.set(x, this.terrain.heightAt(x, z), z);
     this.moveTarget = null;

@@ -1,6 +1,6 @@
 import { expect, test, type GameDriver } from "./game";
 
-/** Vasile vient d'aborder Henri devant la cabane et prononce sa première phrase. */
+/** Vasile vient d'aborder Joe devant la cabane et prononce sa première phrase. */
 async function meeting(game: GameDriver, from: readonly [number, number] = [-90, 0]) {
   await game.call((p, [x, z]) => {
     p.setHour(14.95);
@@ -22,7 +22,7 @@ function layout(game: GameDriver) {
     return {
       bubble: box("speech"), hud: box("bottom"), gauges: box("gauges"),
       away: document.getElementById("speech")!.classList.contains("away"),
-      vasile: p.screenPoint(v.x, v.z, 1), henri: p.screenPoint(s.player.x, s.player.z, 1),
+      vasile: p.screenPoint(v.x, v.z, 1), joe: p.screenPoint(s.player.x, s.player.z, 1),
     };
   });
 }
@@ -63,7 +63,7 @@ test.describe("16. Dialogues", () => {
       await meeting(game, [x, z]);
       const l = await layout(game);
       expect(inside(l.vasile, l.bubble)).toBe(false);
-      expect(inside(l.henri, l.bubble)).toBe(false);
+      expect(inside(l.joe, l.bubble)).toBe(false);
       expect(l.bubble.bottom).toBeLessThan(l.hud.top);
       expect(l.bubble.top).toBeGreaterThan(l.gauges.bottom);
       expect(l.vasile.x).toBeGreaterThan(l.bubble.left);
@@ -71,9 +71,9 @@ test.describe("16. Dialogues", () => {
     });
   }
 
-  test("la bulle passe sous Vasile quand elle cacherait Henri", async ({ game }) => {
+  test("la bulle passe sous Vasile quand elle cacherait Joe", async ({ game }) => {
     await meeting(game);
-    // Henri de l'autre côté de Vasile, juste au-dessus de lui à l'écran
+    // Joe de l'autre côté de Vasile, juste au-dessus de lui à l'écran
     await game.call((p) => {
       const v = p.state().story.vasile!;
       const up = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]
@@ -82,7 +82,7 @@ test.describe("16. Dialogues", () => {
       p.teleport(up.x, up.z);
     });
     const l = await layout(game);
-    expect(l.henri.y).toBeLessThan(l.vasile.y);
+    expect(l.joe.y).toBeLessThan(l.vasile.y);
     expect(l.bubble.top).toBeGreaterThan(l.vasile.y);
     expect(l.bubble.bottom).toBeLessThan(l.hud.top);
   });
@@ -99,7 +99,7 @@ test.describe("16. Dialogues", () => {
     await game.call((p) => { for (let i = 0; i < 100 && !p.texts().speech.includes("sacoche"); i++) p.step(0.1); });
     const l = await layout(game);
     expect(l.bubble.bottom).toBeLessThan(l.vasile.y);
-    expect(inside(l.henri, l.bubble)).toBe(false);
+    expect(inside(l.joe, l.bubble)).toBe(false);
   });
 
   test("hors de l'écran, la bulle reste au bord, du côté de Vasile", async ({ game }) => {

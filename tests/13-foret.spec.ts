@@ -42,7 +42,7 @@ test.describe("13. La forêt noire et la cabane", () => {
     await expect(game.message()).toContainText("reprend ses esprits");
   });
 
-  test("Henri ne sort ni du passage ni de la forêt", async ({ game }) => {
+  test("Joe ne sort ni du passage ni de la forêt", async ({ game }) => {
     // Vers le nord et le sud du passage, puis de part et d'autre de la forêt
     const worst = await game.call((p) => {
       let max = -Infinity;
@@ -160,7 +160,7 @@ test.describe("13. La forêt noire et la cabane", () => {
     await expect(game.page.locator("#title .start")).toHaveText("Cliquer pour commencer");
   });
 
-  test("mort dans la forêt, Henri reprend au dernier feu où il s'est réchauffé", async ({ game }) => {
+  test("mort dans la forêt, Joe reprend au dernier feu où il s'est réchauffé", async ({ game }) => {
     // Sans jamais avoir allumé le foyer de la cabane : retour au camp
     await game.teleport(-75, 3);
     await game.setGauges({ health: 0 });

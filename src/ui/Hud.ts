@@ -85,7 +85,7 @@ export class Hud {
       fill.style.width = `${v}%`;
       row.classList.toggle("low", v < 25);
     }
-    // Givre sur les bords de l'écran quand Henri a froid
+    // Givre sur les bords de l'écran quand Joe a froid
     this.frost.style.opacity = String(Math.max(0, (40 - values.warmth) / 40));
   }
 
@@ -154,9 +154,9 @@ export class Hud {
 
   /**
    * La bulle de celui qui parle, à rappeler à chaque image pour qu'elle le suive ; null quand il se tait.
-   * Elle se place au-dessus de lui, ou en dessous si elle sort de l'écran ou cache Henri.
+   * Elle se place au-dessus de lui, ou en dessous si elle sort de l'écran ou cache Joe.
    */
-  setSpeech(line: { name: string; text: string } | null, head?: Point, feet?: Point, henri?: Point) {
+  setSpeech(line: { name: string; text: string } | null, head?: Point, feet?: Point, joe?: Point) {
     const el = this.speechEl;
     el.classList.toggle("visible", line !== null);
     if (!line || !head || !feet) {
@@ -181,8 +181,8 @@ export class Hud {
     const top = (below: boolean) => (below ? feet.y + SPEECH_GAP : head.y - SPEECH_GAP - h);
     const fits = (below: boolean) => {
       const y = top(below);
-      const hidesHenri = !!henri && henri.x > x - 15 && henri.x < x + w + 15 && henri.y < y + h && henri.y + (feet.y - head.y) > y;
-      return y >= SPEECH_TOP && y <= bottom && !hidesHenri;
+      const hidesJoe = !!joe && joe.x > x - 15 && joe.x < x + w + 15 && joe.y < y + h && joe.y + (feet.y - head.y) > y;
+      return y >= SPEECH_TOP && y <= bottom && !hidesJoe;
     };
     // Elle ne change de côté que si l'autre est meilleur : pas de va-et-vient pendant la marche
     if (!fits(this.speechBelow) && fits(!this.speechBelow)) this.speechBelow = !this.speechBelow;
@@ -211,7 +211,7 @@ export class Hud {
     if (sleeping) this.sleepEl.querySelector(".clock")!.textContent = clock;
   }
 
-  /** L'écran s'assombrit quand Henri lutte contre le sommeil, de 0 à 1. */
+  /** L'écran s'assombrit quand Joe lutte contre le sommeil, de 0 à 1. */
   setDrowsy(level: number) {
     this.drowsyEl.style.opacity = level > 0 ? (level * level * 0.92).toFixed(3) : "0";
   }
@@ -224,7 +224,7 @@ export class Hud {
     if (text !== null) this.blackEl.firstElementChild!.textContent = text;
   }
 
-  /** La lutte : distance entre la main d'Henri et le couteau, de 0 à 1 ; null hors de la scène. */
+  /** La lutte : distance entre la main de Joe et le couteau, de 0 à 1 ; null hors de la scène. */
   setFight(grip: number | null, label = "") {
     this.fightEl.classList.toggle("visible", grip !== null);
     if (grip === null) return;
@@ -246,7 +246,7 @@ export class Hud {
     this.savedEl.classList.add("show");
   }
 
-  /** Flash rouge quand Henri est mordu. */
+  /** Flash rouge quand Joe est mordu. */
   hurt() {
     this.hurtEl.classList.remove("flash");
     void this.hurtEl.offsetWidth; // relance l'animation CSS

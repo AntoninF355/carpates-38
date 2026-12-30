@@ -39,7 +39,7 @@ test.describe("4. Laisser les jauges se vider", () => {
     expect(cold).toBeGreaterThan(hunger);
   });
 
-  test("énergie vide : Henri marche plus lentement", async ({ game }) => {
+  test("énergie vide : Joe marche plus lentement", async ({ game }) => {
     await game.call((p) => p.setHour(10));
     const walk = async (energy: number) => {
       await game.call((p) => { const o = p.openSpot(); p.teleport(o.x, o.z); });

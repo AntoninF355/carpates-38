@@ -92,7 +92,7 @@ test.describe("6. Les loups", () => {
     expect(await game.call((p) => p.wolves().length)).toBe(0);
   });
 
-  test("un loup qui charge entre les arbres atteint Henri", async ({ game }) => {
+  test("un loup qui charge entre les arbres atteint Joe", async ({ game }) => {
     const stuck = await game.call((p) => {
       p.setHour(22);
       const failed: string[] = [];
@@ -115,7 +115,7 @@ test.describe("6. Les loups", () => {
     expect(stuck, "positions jamais atteintes en 10 s").toEqual([]);
   });
 
-  test("près d'un feu mourant, le froid réveille Henri avant les loups", async ({ game }) => {
+  test("près d'un feu mourant, le froid réveille Joe avant les loups", async ({ game }) => {
     await game.call((p) => { p.setHour(21); p.teleport(1.4, 0.6); p.setFuel(15); p.spawnWolves(3); });
     await game.setGauges({ warmth: 100, food: 100, energy: 10, health: 100 });
     await game.press("KeyV");

@@ -23,11 +23,11 @@ export interface Readings {
   rpm: number;
 }
 
-/** Le biplan d'Henri vu de l'intérieur ; l'œil du pilote est à l'origine, l'avant vers +z. */
+/** Le biplan de Joe vu de l'intérieur ; l'œil du pilote est à l'origine, l'avant vers +z. */
 export class Cockpit {
   readonly root: TransformNode;
-  /** Tête de Lucien, d'où partent ses bulles. */
-  readonly lucien: TransformNode;
+  /** Tête de Lucius, d'où partent ses bulles. */
+  readonly lucius: TransformNode;
   private wheel: TransformNode;
   private propeller: TransformNode;
   private needles: Record<"speed" | "altitude" | "thousands" | "rpm", Mesh>;
@@ -35,6 +35,9 @@ export class Cockpit {
   private cabin: HemisphericLight;
   private horizon: { card: Mesh; tex: DynamicTexture };
   private satchel: TransformNode;
+  private body!: TransformNode;
+  /** Neige qui se pose sur Lucius. */
+  private settled: Mesh[] = [];
   private frost: Mesh;
   private spin = 0;
 
@@ -43,7 +46,7 @@ export class Cockpit {
     this.buildFrame();
     this.propeller = this.buildNose();
     this.wheel = this.buildWheel();
-    this.lucien = this.buildLucien();
+    this.lucius = this.buildLucius();
     this.satchel = this.buildSatchel();
     this.frost = this.buildFrost();
 
@@ -54,7 +57,7 @@ export class Cockpit {
     dial(0, scale("m ×100", 0, 10, 1, true));
     this.compass = this.buildCompass(0.225, y);
     dial(0.45, scale("tr/min", 0, 24, 4));
-    // Le jour qui entre par les vitres latérales : sans lui, tout ce qui fait face à Henri serait noir
+    // Le jour qui entre par les vitres latérales : sans lui, tout ce qui fait face à Joe serait noir
     const cabin = new HemisphericLight("cabine", new Vector3(-0.35, 0.5, -1), scene);
     cabin.diffuse = Color3.FromHexString("#cdb6b4");
     cabin.groundColor = Color3.FromHexString("#3a3a4c");
@@ -73,7 +76,7 @@ export class Cockpit {
     for (const m of meshes) m.renderingGroupId = 1; // toujours devant la neige, qui reste dehors
   }
 
-  /** Givre sur la vitre, jour restant dans la cabine, et Lucien qui serre la sacoche : de 0 à 1. */
+  /** Givre sur la vitre, jour restant dans la cabine, et Lucius qui serre la sacoche : de 0 à 1. */
   setStorm(frost: number, light: number, clutch: number) {
     this.frost.setEnabled(frost > 0.01);
     this.frost.material!.alpha = frost;
@@ -82,9 +85,69 @@ export class Cockpit {
     this.satchel.rotation.z = 0.12 - 0.3 * clutch;
   }
 
-  /** `talking` : Lucien se tourne vers Henri quand il parle, et regarde devant sinon. */
+  /** Le poste de pilotage après la chute : vitre fêlée, moteur arraché, neige à l'intérieur. */
+  wreck() {
+    this.propeller.setEnabled(false);
+    this.setStorm(0.55, 0.85, 0);
+    this.cabin.diffuse = Color3.FromHexString("#9eb8f0");
+    this.needles.speed.rotation.z = this.needles.rpm.rotation.z = 0.75 * Math.PI;
+    const lines: Vector3[][] = [];
+    for (const [x, y] of [[0.72, 0.3], [0.2, 0.42]]) {
+      for (let k = 0; k < 9; k++) { // des fêlures en étoile
+        const a = k * 0.7 + x;
+        const line = [new Vector3(x, y, 1.12)];
+        for (let j = 1; j < 4; j++) {
+          line.push(line[j - 1].add(new Vector3(Math.cos(a + j * (k % 2 ? 0.25 : -0.25)) * 0.09, Math.sin(a + j * 0.2) * 0.08, 0)));
+        }
+        lines.push(line);
+      }
+    }
+    const cracks = MeshBuilder.CreateLineSystem("felures", { lines }, this.scene);
+    cracks.color = Color3.FromHexString("#dbe5f2");
+    cracks.parent = this.root;
+    cracks.renderingGroupId = 1;
+    this.drift(this.root, [1.1, 0.09, 0.25], [0.35, -0.22, 1]);
+    this.drift(this.root, [0.6, 0.12, 0.25], [0.95, -0.2, 1]);
+    this.settled = [
+      this.drift(this.lucius, [0.2, 0.05, 0.2], [0, 0.13, 0]),
+      this.drift(this.body, [0.2, 0.05, 0.16], [0.25, -0.24, 0]),
+      this.drift(this.body, [0.2, 0.05, 0.16], [-0.22, -0.24, 0]),
+    ];
+    this.setLucius({ breath: 0, give: 0, slump: 0, snow: 0 });
+  }
+
+  /** Lucius blessé. Chaque valeur va de 0 à 1 : il tend la sacoche, sa tête tombe, la neige le couvre. */
+  setLucius({ breath, give, slump, snow }: Record<"breath" | "give" | "slump" | "snow", number>) {
+    const mix = (a: number, b: number) => a + (b - a) * slump;
+    this.lucius.rotation.set(mix(-0.1 + 0.015 * breath, -0.62), mix(0.62, 1), mix(0.32, 0.5));
+    this.lucius.position.set(mix(0.84, 0.81), mix(-0.1 + 0.004 * breath, -0.145), mix(0.92, 0.88));
+    this.body.rotation.z = 0.1;
+    this.satchel.position.set(0.66 - 0.2 * give, -0.4 + 0.05 * give - 0.08 * slump, 0.72 - 0.08 * give);
+    this.satchel.rotation.set(-0.15, -0.6 + 0.25 * give, 0.1 + 0.12 * slump);
+    for (const m of this.settled) {
+      m.setEnabled(snow > 0.02);
+      m.scaling.y = 0.05 * Math.max(0.02, snow);
+    }
+  }
+
+  private drift(parent: TransformNode, size: V3, p: V3) {
+    const m = MeshBuilder.CreateIcoSphere("neige posée", { radius: 0.5, subdivisions: 2 }, this.scene);
+    const mat = new StandardMaterial("neige posée", this.scene);
+    mat.diffuseColor = Color3.FromHexString("#ccd9f2");
+    mat.emissiveColor = Color3.FromHexString("#4d576b");
+    mat.specularColor = Color3.Black();
+    mat.fogEnabled = false;
+    m.material = mat;
+    m.parent = parent;
+    m.scaling.set(...size);
+    m.position.set(...p);
+    m.renderingGroupId = 1;
+    return m;
+  }
+
+  /** `talking` : Lucius se tourne vers Joe quand il parle, et regarde devant sinon. */
   update(dt: number, f: Readings, stick: Stick, power: number, talking: boolean) {
-    this.lucien.rotation.y += ((talking ? 0.85 : 2.5) - this.lucien.rotation.y) * (1 - Math.exp(-dt * 5));
+    this.lucius.rotation.y += ((talking ? 0.85 : 2.5) - this.lucius.rotation.y) * (1 - Math.exp(-dt * 5));
     this.spin += dt * (7 + 40 * power); // assez vite pour brouiller les pales
     this.propeller.rotation.z = this.spin;
     this.wheel.rotation.z = -stick.x * 0.9;
@@ -186,7 +249,7 @@ export class Cockpit {
     this.part(p, ring, "#191413", [0, 0, 0], [Math.PI / 2, 0, 0]);
     this.part(p, this.box(0.3, 0.025, 0.02), "#7c7d80", [0, 0, 0]);
     this.part(p, this.tube(0.05, 0.03, 8), "#7c7d80", [0, 0, 0], [Math.PI / 2, 0, 0]);
-    for (const s of [-1, 1]) { // les gants d'Henri
+    for (const s of [-1, 1]) { // les gants de Joe
       this.part(p, this.box(0.055, 0.1, 0.07), "#5d3a22", [s * 0.148, 0.01, -0.012], [0, 0, s * 0.15]);
       this.part(p, this.box(0.07, 0.03, 0.03), "#6b4528", [s * 0.125, 0.045, -0.04], [0, 0, s * 0.3]);
       this.part(p, this.box(0.09, 0.09, 0.24), "#6a4428", [s * 0.17, -0.07, -0.13], [0.5, s * -0.2, 0]);
@@ -195,21 +258,22 @@ export class Cockpit {
     return node;
   }
 
-  private buildLucien() {
-    const body = new TransformNode("lucien", this.scene);
+  private buildLucius() {
+    const body = new TransformNode("lucius", this.scene);
     body.parent = this.root;
     body.position.set(0.84, -0.1, 0.92);
     body.rotation.y = 2.6;
+    this.body = body;
     const node = new TransformNode("tete", this.scene);
     node.parent = this.root;
     node.position.copyFrom(body.position);
-    node.rotation.y = 2.5; // tourné vers Henri et sa carte
+    node.rotation.y = 2.5; // tourné vers Joe et sa carte
     const coat = "#3f4a55";
     const trunk: Mesh[] = [];
     this.part(trunk, this.box(0.44, 0.5, 0.26), coat, [0, -0.42, 0]);
     this.part(trunk, this.box(0.3, 0.09, 0.24), "#8d8371", [0, -0.17, 0]); // col de mouton
     for (const s of [-1, 1]) this.part(trunk, this.box(0.1, 0.34, 0.12), coat, [s * 0.25, -0.42, -0.06], [0.5, 0, s * 0.1]);
-    this.join("lucien", trunk, body);
+    this.join("lucius", trunk, body);
     const p: Mesh[] = [];
     this.part(p, this.box(0.17, 0.21, 0.19), "#d3a17c", [0, -0.03, 0]);
     this.part(p, this.box(0.19, 0.11, 0.21), "#4a2f1f", [0, 0.075, 0]); // casque de cuir
@@ -225,7 +289,7 @@ export class Cockpit {
     return node;
   }
 
-  /** La sacoche scellée, sur les genoux de Lucien. */
+  /** La sacoche scellée, sur les genoux de Lucius. */
   private buildSatchel() {
     const node = new TransformNode("sacoche", this.scene);
     node.parent = this.root;

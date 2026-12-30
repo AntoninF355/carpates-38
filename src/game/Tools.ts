@@ -17,7 +17,7 @@ export const TORCH_HOURS = 2;
 /** Distance que les loups gardent face à une torche. */
 export const TORCH_RADIUS = 5;
 
-/** Torche tenue par Henri : éclaire, réchauffe un peu, tient les loups à distance. */
+/** Torche tenue par Joe : éclaire, réchauffe un peu, tient les loups à distance. */
 export class Torch {
   hoursLeft = 0;
   private stick: Mesh;
@@ -38,7 +38,7 @@ export class Torch {
     this.stick.rotation.x = 0.25;
     this.stick.isPickable = false;
 
-    // Petit maillage invisible : point d'émission des flammes, qui suit la main d'Henri.
+    // Petit maillage invisible : point d'émission des flammes, qui suit la main de Joe.
     const tip = MeshBuilder.CreateBox("torchTip", { size: 0.01 }, scene);
     tip.isVisible = false;
     tip.isPickable = false;

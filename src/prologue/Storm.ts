@@ -7,18 +7,18 @@ import type { Weather } from "./Weather";
 
 type KeyLabel = (code: string, fallback: string) => string;
 
-/** Un moment de la tempête. `followed` : le joueur a-t-il cru Lucien au doute précédent ? */
+/** Un moment de la tempête. `followed` : le joueur a-t-il cru Lucius au doute précédent ? */
 interface Beat {
   name: string;
   seconds: number;
-  who?: "Lucien" | "Henri";
+  who?: "Lucius" | "Joe";
   text?: string | ((followed: boolean) => string);
   hint?: string | ((label: KeyLabel) => string);
   /** Visibilité, en mètres. */
   view: number;
   /** Lieu où se passe la suite : l'avion y est amené sans que rien ne se voie, au plus épais du blizzard. */
   place?: { x: number; z: number; altitude: number };
-  /** Le joueur a-t-il suivi Lucien ? Jugé à la fin de ce moment. */
+  /** Le joueur a-t-il suivi Lucius ? Jugé à la fin de ce moment. */
   trust?: (s: Watch) => boolean;
   /** Poussée du vent pendant ce moment. */
   push?: (followed: boolean) => { x: number; y: number };
@@ -37,44 +37,44 @@ const BLIND = 260;
 const BREAK = 1900;
 
 export const BEATS: Beat[] = [
-  { name: "mur", seconds: 5, view: 5400, who: "Lucien", text: "Regarde devant. Ces nuages… ils n'étaient pas sur le bulletin." },
-  { name: "dessus", seconds: 3, view: 4200, who: "Henri", text: "On passe au-dessus ?" },
-  { name: "entrée", seconds: 5, view: BLIND, who: "Lucien", text: "Trop haut pour nous. Accroche-toi." },
+  { name: "mur", seconds: 5, view: 5400, who: "Lucius", text: "Regarde devant. Ces nuages… ils n'étaient pas sur le bulletin." },
+  { name: "dessus", seconds: 3, view: 4200, who: "Joe", text: "On passe au-dessus ?" },
+  { name: "entrée", seconds: 5, view: BLIND, who: "Lucius", text: "Trop haut pour nous. Accroche-toi." },
   {
     name: "horizon", seconds: 7, view: BLIND, place: { x: 0, z: 3650, altitude: 2050 },
-    who: "Lucien", text: "Ton horizon penche ? Il est givré ! On est droits. Ne touche à rien !",
-    hint: "Qui croire : l'horizon artificiel, ou Lucien ?", trust: (w) => w.bank < 0.22,
+    who: "Lucius", text: "Ton horizon penche ? Il est givré ! On est droits. Ne touche à rien !",
+    hint: "Qui croire : l'horizon artificiel, ou Lucius ?", trust: (w) => w.bank < 0.22,
   },
   {
-    name: "trouée", seconds: 5.5, view: 5000, who: "Lucien",
+    name: "trouée", seconds: 5.5, view: 5000, who: "Lucius",
     text: (ok) => (ok ? "Là, une trouée ! On était droits. Tu vois ?" : "Là, une trouée ! C'est l'horizon qui ment. Redresse !"),
   },
-  { name: "givre", seconds: 3.5, view: BLIND, who: "Henri", text: "Le givre gagne les cadrans. Trouve-moi la vallée." },
+  { name: "givre", seconds: 3.5, view: BLIND, who: "Joe", text: "Le givre gagne les cadrans. Trouve-moi la vallée." },
   {
     name: "boussole", seconds: 7, view: BLIND, place: { x: 5040, z: 5600, altitude: 1900 },
-    who: "Lucien", text: "D'après la carte, elle est à gauche. Vire à gauche !",
-    hint: "Qui croire : la boussole, qui dit tout droit, ou Lucien ?", trust: (w) => w.turned < -0.2,
+    who: "Lucius", text: "D'après la carte, elle est à gauche. Vire à gauche !",
+    hint: "Qui croire : la boussole, qui dit tout droit, ou Lucius ?", trust: (w) => w.turned < -0.2,
   },
   {
-    name: "paroi", seconds: 5, view: BREAK, who: "Lucien",
+    name: "paroi", seconds: 5, view: BREAK, who: "Lucius",
     text: (ok) => (ok ? "Une paroi ! À droite, à droite ! Je me suis trompé…" : "Une paroi, à gauche… Tu as bien fait de ne pas m'écouter."),
     push: (ok) => ({ x: ok ? 0.75 : 0, y: ok ? 0.1 : 0 }),
   },
-  { name: "affolée", seconds: 3.5, view: BLIND, who: "Henri", text: "La boussole tourne toute seule, maintenant." },
+  { name: "affolée", seconds: 3.5, view: BLIND, who: "Joe", text: "La boussole tourne toute seule, maintenant." },
   {
     name: "altimètre", seconds: 6, view: BLIND, place: { x: 4400, z: 3360, altitude: 2070 },
-    who: "Lucien", text: "2 600 mètres ? Ton altimètre est gelé ! La crête est devant, tire !",
-    hint: "Qui croire : l'altimètre, ou Lucien ?", trust: (w) => w.pull > 0.3,
+    who: "Lucius", text: "2 600 mètres ? Ton altimètre est gelé ! La crête est devant, tire !",
+    hint: "Qui croire : l'altimètre, ou Lucius ?", trust: (w) => w.pull > 0.3,
   },
   {
-    name: "crête", seconds: 7, view: 1500, who: "Lucien",
-    text: (ok) => (ok ? "La crête ! Continue… On passe !" : "La crête ! Tire, Henri, TIRE !"),
+    name: "crête", seconds: 7, view: 1500, who: "Lucius",
+    text: (ok) => (ok ? "La crête ! Continue… On passe !" : "La crête ! Tire, Joe, TIRE !"),
     push: (ok) => ({ x: 0, y: ok ? 0.06 : 0.22 }),
   },
   { name: "silence", seconds: 2.5, view: BLIND },
-  { name: "moteur", seconds: 3.5, view: BLIND, who: "Lucien", text: "Le moteur ! Il givre !", place: { x: CRASH.x, z: CRASH.z - 1080, altitude: 1560 } },
-  { name: "manche", seconds: 3.5, view: BLIND, who: "Henri", text: "Je ne le tiens plus !", hint: (k) => `${k("KeyS", "S")} ou ↓ : tirer` },
-  { name: "sacoche", seconds: 4.5, view: 420, who: "Lucien", text: "Henri… La sacoche. Quoi qu'il arrive, la sacoche.", hint: (k) => `${k("KeyS", "S")} ou ↓ : tirer` },
+  { name: "moteur", seconds: 3.5, view: BLIND, who: "Lucius", text: "Le moteur ! Il givre !", place: { x: CRASH.x, z: CRASH.z - 1080, altitude: 1560 } },
+  { name: "manche", seconds: 3.5, view: BLIND, who: "Joe", text: "Je ne le tiens plus !", hint: (k) => `${k("KeyS", "S")} ou ↓ : tirer` },
+  { name: "sacoche", seconds: 4.5, view: 420, who: "Lucius", text: "Joe… La sacoche. Quoi qu'il arrive, la sacoche.", hint: (k) => `${k("KeyS", "S")} ou ↓ : tirer` },
   { name: "sapins", seconds: 3.5, view: 1300 },
 ];
 const FALL = BEATS.findIndex((b) => b.name === "moteur");
@@ -84,7 +84,7 @@ export const FALL_SECONDS = BEATS.slice(FALL).reduce((t, b) => t + b.seconds, 0)
 export class Storm {
   /** Moment en cours ; -1 avant la tempête. */
   index = -1;
-  /** A cru Lucien, pour chaque doute déjà passé. */
+  /** A cru Lucius, pour chaque doute déjà passé. */
   readonly choices: Record<string, boolean> = {};
   /** L'avion a touché les arbres. */
   crashed = false;
@@ -149,9 +149,9 @@ export class Storm {
       Object.assign(f, b.place, { heading: 0 });
       f.steady();
     }
-    if (index === FALL) {
-      this.falling = FALL_SECONDS;
-      f.fall = { left: FALL_SECONDS };
+    if (index >= FALL && this.falling === null) {
+      this.falling = BEATS.slice(index).reduce((t, x) => t + x.seconds, 0);
+      f.fall = { left: this.falling };
     }
     this.from = f.heading;
     this.watch = { bank: 0, turned: 0, pull: 0 };
