@@ -37,7 +37,7 @@ const BLIND = 260;
 const BREAK = 1900;
 
 export const BEATS: Beat[] = [
-  { name: "mur", seconds: 5, view: 5400, who: "Lucien", text: "Regarde devant. Ce mur gris… il n'était pas sur le bulletin." },
+  { name: "mur", seconds: 5, view: 5400, who: "Lucien", text: "Regarde devant. Ces nuages… ils n'étaient pas sur le bulletin." },
   { name: "dessus", seconds: 3, view: 4200, who: "Henri", text: "On passe au-dessus ?" },
   { name: "entrée", seconds: 5, view: BLIND, who: "Lucien", text: "Trop haut pour nous. Accroche-toi." },
   {

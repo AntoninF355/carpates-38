@@ -218,7 +218,7 @@ export class Prologue {
       if (this.storm.crashed) return this.crash();
       return this.showHint(this.storm.hint(this.label));
     }
-    // Le mur gris monte à l'horizon pendant que les deux hommes parlent d'autre chose
+    // Les nuages montent à l'horizon pendant que les deux hommes parlent d'autre chose
     if (this.step >= 5) this.weather.front = Math.min(0.5, this.weather.front + dt / 44);
     const f = this.flight;
     if (this.remark && (this.remark.left -= dt) <= 0) this.remark = null;
