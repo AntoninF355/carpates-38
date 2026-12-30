@@ -5,9 +5,10 @@ import type { Sound } from "../audio/Sound";
 import { clamp } from "../game/util";
 import type { Hud } from "../ui/Hud";
 import { Cockpit, type Readings } from "./Cockpit";
+import { Farewell } from "./Farewell";
 import { Flight, type Stick } from "./Flight";
 import { Landscape, SKY_DISTANCE, SUN } from "./landscape";
-import { Storm } from "./Storm";
+import { BEATS, Storm } from "./Storm";
 import { Weather } from "./Weather";
 
 const STICK_KEYS: Record<string, [number, number]> = {
@@ -58,8 +59,6 @@ const SCRIPT: Step[] = [
 ];
 
 const OPENING = "Décembre 1938, au-dessus des Carpates";
-const ENDING = "Le blizzard les prit au passage du col.";
-const ENDING_SECONDS = 7;
 
 /** Remarques de Lucien quand le vol s'égare ; une seule fois chacune. */
 const REMARKS: { when: (f: Flight) => boolean; text: string }[] = [
@@ -91,7 +90,8 @@ export class Prologue {
   private obeyed = false;
   private remark: { text: string; left: number } | null = null;
   private remarked = new Set<string>();
-  private endingIn = -1;
+  /** Après la chute. */
+  farewell: Farewell | null = null;
   private over = false;
   private listeners = new AbortController();
   private hintEl = document.getElementById("flight-hint")!;
@@ -174,6 +174,7 @@ export class Prologue {
     if (this.over) return;
     const dt = Math.min(dtRaw, 0.1);
     this.clock += dt;
+    if (this.farewell) return this.updateFarewell(dt);
     const f = this.flight;
     this.storm.update(dt);
     f.update(dt, this.input);
@@ -190,17 +191,20 @@ export class Prologue {
     this.updateHead(dt, shake + fall);
     this.sound.setEngine(rpm, power);
 
-    if (this.clock > 3.2 && this.endingIn < 0) this.hud.setBlack(null);
+    if (this.clock > 3.2) this.hud.setBlack(null);
     if (this.clock > 4.2) this.updateScript(dt);
     this.updateBubble();
-    if (this.endingIn >= 0 && (this.endingIn -= dt) <= 0) this.finish();
+  }
+
+  private followMouse(dt: number) {
+    const k = 1 - Math.exp(-dt * 5);
+    this.look.x += (this.wantedLook.x - this.look.x) * k;
+    this.look.y += (this.wantedLook.y - this.look.y) * k;
   }
 
   /** La tête compense une partie de l'inclinaison, tremble avec le moteur et suit la souris. */
   private updateHead(dt: number, shake: number) {
-    const k = 1 - Math.exp(-dt * 5);
-    this.look.x += (this.wantedLook.x - this.look.x) * k;
-    this.look.y += (this.wantedLook.y - this.look.y) * k;
+    this.followMouse(dt);
     const t = this.clock;
     const f = this.flight;
     const jolt = 0.007 * shake;
@@ -213,7 +217,6 @@ export class Prologue {
   }
 
   private updateScript(dt: number) {
-    if (this.endingIn >= 0) return this.updateEnding();
     if (this.storm.started) {
       if (this.storm.crashed) return this.crash();
       return this.showHint(this.storm.hint(this.label));
@@ -249,7 +252,7 @@ export class Prologue {
   }
 
   private get line() {
-    if (this.endingIn >= 0) return null;
+    if (this.farewell) return this.farewell.line;
     if (this.storm.started) return this.storm.line;
     if (this.remark) return { name: "Lucien", text: this.remark.text };
     const s = SCRIPT[this.step];
@@ -276,16 +279,28 @@ export class Prologue {
 
   /** Les arbres : le noir tombe d'un coup, puis il ne reste que le vent. */
   private crash() {
-    this.endingIn = ENDING_SECONDS;
     this.showHint("");
     this.hud.setBlack("", true);
     this.sound.fadeEngine(0.1);
     this.sound.crash();
-    this.sound.setStorm(0.45);
+    this.sound.setStorm(0.4);
+    this.farewell = new Farewell(this.scene, this.cockpit, this.plane, this.camera, this.hud);
   }
 
-  private updateEnding() {
-    if (this.endingIn < ENDING_SECONDS - 2.5) this.hud.setBlack(ENDING, true);
+  private updateFarewell(dt: number) {
+    const scene = this.farewell!;
+    this.followMouse(dt);
+    scene.update(dt, this.look);
+    this.updateBubble();
+    if (scene.over) this.finish();
+  }
+
+  /** Va droit à l'épave (développement et tests). */
+  skipToFarewell() {
+    this.skipToStorm(BEATS.length - 1);
+    this.weather.front = this.weather.dark = 1;
+    this.weather.update(5, this.plane.position, 60); // le temps de s'assombrir comme après une vraie chute
+    if (!this.farewell) this.crash();
   }
 
   /** Va droit à un moment de la tempête (développement et tests). */

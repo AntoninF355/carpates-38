@@ -167,7 +167,8 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
       return {
         step: p.step, x, z, altitude, heading, bank, pitch, speed, tooLow, drifting,
         ground: groundAt(x, z), readings: p.readings!, storm: p.storm.beat?.name ?? null, choices: { ...p.storm.choices },
-        view: p["weather"].view, front: p["weather"].front, grip: p.flight.grip, crashed: p.storm.crashed, hint: document.getElementById("flight-hint")!.textContent!,
+        view: p["weather"].view, front: p["weather"].front, grip: p.flight.grip,
+        farewell: p.farewell?.moment?.name ?? null, lucienAlive: p.farewell?.alive ?? true, crashed: p.storm.crashed, hint: document.getElementById("flight-hint")!.textContent!,
       };
     },
     /** Dans la direction du soleil : distance du relief qui le cache (null s'il est dégagé) et distance du soleil. */
@@ -192,6 +193,10 @@ export function installPlaytestApi(game: Game, prologue: () => Prologue | null) 
       const i = BEATS.findIndex((b) => b.name === beat);
       if (i < 0) throw new Error(`Moment inconnu : ${beat}`);
       prologue()?.skipToStorm(i);
+    },
+    /** Va droit à l'épave, juste après la chute. */
+    farewell() {
+      prologue()?.skipToFarewell();
     },
     /** Place l'avion pour essayer une situation. */
     setFlight(values: { x?: number; z?: number; altitude?: number; heading?: number }) {

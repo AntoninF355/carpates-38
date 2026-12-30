@@ -35,6 +35,9 @@ export class Cockpit {
   private cabin: HemisphericLight;
   private horizon: { card: Mesh; tex: DynamicTexture };
   private satchel: TransformNode;
+  private body!: TransformNode;
+  /** Neige qui se pose sur Lucien. */
+  private settled: Mesh[] = [];
   private frost: Mesh;
   private spin = 0;
 
@@ -80,6 +83,66 @@ export class Cockpit {
     this.cabin.intensity = 0.75 * light;
     this.satchel.position.y = -0.62 + 0.24 * clutch;
     this.satchel.rotation.z = 0.12 - 0.3 * clutch;
+  }
+
+  /** Le poste de pilotage après la chute : vitre fêlée, moteur arraché, neige à l'intérieur. */
+  wreck() {
+    this.propeller.setEnabled(false);
+    this.setStorm(0.55, 0.85, 0);
+    this.cabin.diffuse = Color3.FromHexString("#9eb8f0");
+    this.needles.speed.rotation.z = this.needles.rpm.rotation.z = 0.75 * Math.PI;
+    const lines: Vector3[][] = [];
+    for (const [x, y] of [[0.72, 0.3], [0.2, 0.42]]) {
+      for (let k = 0; k < 9; k++) { // des fêlures en étoile
+        const a = k * 0.7 + x;
+        const line = [new Vector3(x, y, 1.12)];
+        for (let j = 1; j < 4; j++) {
+          line.push(line[j - 1].add(new Vector3(Math.cos(a + j * (k % 2 ? 0.25 : -0.25)) * 0.09, Math.sin(a + j * 0.2) * 0.08, 0)));
+        }
+        lines.push(line);
+      }
+    }
+    const cracks = MeshBuilder.CreateLineSystem("felures", { lines }, this.scene);
+    cracks.color = Color3.FromHexString("#dbe5f2");
+    cracks.parent = this.root;
+    cracks.renderingGroupId = 1;
+    this.drift(this.root, [1.1, 0.09, 0.25], [0.35, -0.22, 1]);
+    this.drift(this.root, [0.6, 0.12, 0.25], [0.95, -0.2, 1]);
+    this.settled = [
+      this.drift(this.lucien, [0.2, 0.05, 0.2], [0, 0.13, 0]),
+      this.drift(this.body, [0.2, 0.05, 0.16], [0.25, -0.24, 0]),
+      this.drift(this.body, [0.2, 0.05, 0.16], [-0.22, -0.24, 0]),
+    ];
+    this.setLucien({ breath: 0, give: 0, slump: 0, snow: 0 });
+  }
+
+  /** Lucien blessé. Chaque valeur va de 0 à 1 : il tend la sacoche, sa tête tombe, la neige le couvre. */
+  setLucien({ breath, give, slump, snow }: Record<"breath" | "give" | "slump" | "snow", number>) {
+    const mix = (a: number, b: number) => a + (b - a) * slump;
+    this.lucien.rotation.set(mix(-0.1 + 0.015 * breath, -0.62), mix(0.62, 1), mix(0.32, 0.5));
+    this.lucien.position.set(mix(0.84, 0.81), mix(-0.1 + 0.004 * breath, -0.145), mix(0.92, 0.88));
+    this.body.rotation.z = 0.1;
+    this.satchel.position.set(0.66 - 0.2 * give, -0.4 + 0.05 * give - 0.08 * slump, 0.72 - 0.08 * give);
+    this.satchel.rotation.set(-0.15, -0.6 + 0.25 * give, 0.1 + 0.12 * slump);
+    for (const m of this.settled) {
+      m.setEnabled(snow > 0.02);
+      m.scaling.y = 0.05 * Math.max(0.02, snow);
+    }
+  }
+
+  private drift(parent: TransformNode, size: V3, p: V3) {
+    const m = MeshBuilder.CreateIcoSphere("neige posée", { radius: 0.5, subdivisions: 2 }, this.scene);
+    const mat = new StandardMaterial("neige posée", this.scene);
+    mat.diffuseColor = Color3.FromHexString("#ccd9f2");
+    mat.emissiveColor = Color3.FromHexString("#4d576b");
+    mat.specularColor = Color3.Black();
+    mat.fogEnabled = false;
+    m.material = mat;
+    m.parent = parent;
+    m.scaling.set(...size);
+    m.position.set(...p);
+    m.renderingGroupId = 1;
+    return m;
   }
 
   /** `talking` : Lucien se tourne vers Henri quand il parle, et regarde devant sinon. */
@@ -200,6 +263,7 @@ export class Cockpit {
     body.parent = this.root;
     body.position.set(0.84, -0.1, 0.92);
     body.rotation.y = 2.6;
+    this.body = body;
     const node = new TransformNode("tete", this.scene);
     node.parent = this.root;
     node.position.copyFrom(body.position);

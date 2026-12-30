@@ -149,9 +149,9 @@ export class Storm {
       Object.assign(f, b.place, { heading: 0 });
       f.steady();
     }
-    if (index === FALL) {
-      this.falling = FALL_SECONDS;
-      f.fall = { left: FALL_SECONDS };
+    if (index >= FALL && this.falling === null) {
+      this.falling = BEATS.slice(index).reduce((t, x) => t + x.seconds, 0);
+      f.fall = { left: this.falling };
     }
     this.from = f.heading;
     this.watch = { bank: 0, turned: 0, pull: 0 };

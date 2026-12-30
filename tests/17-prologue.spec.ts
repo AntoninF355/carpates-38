@@ -151,12 +151,13 @@ test.describe("17. Le prologue", () => {
       }
       return { t, lines: [...lines].join("\n"), black: document.getElementById("black")!.textContent };
     });
-    expect(r.t).toBeGreaterThan(120);
-    expect(r.t).toBeLessThan(170);
+    expect(r.t).toBeGreaterThan(160);
+    expect(r.t).toBeLessThan(205);
     expect(r.lines).toContain("Un type en manteau gris");
     expect(r.lines).toContain("Quoi qu'il arrive, la sacoche");
     expect(r.lines).toMatch(/Henri«\s*On la remet à l'aérodrome/);
-    expect(r.black).toContain("Le blizzard les prit");
+    expect(r.lines).toContain("Ne la donne à personne");
+    expect(r.black).toBe("Henri prit la sacoche, et fit du feu.");
     await game.step(0.1);
     const s = await game.state();
     expect(s.started).toBe(true);
@@ -275,12 +276,59 @@ test.describe("17. Le prologue", () => {
       if (!pull) {
         await fly(game, 0.1);
         await expect(game.page.locator("#black")).toHaveClass(/visible/);
-        await fly(game, 8);
-        expect(await game.call((p) => p.flight())).toBeNull();
+        await game.skipFlight();
         await game.load(); // on recommence, en tirant cette fois
         await game.takeOff();
       }
     }
+  });
+
+  test("dans l'épave, Lucien parle, tend la sacoche, puis meurt à côté d'Henri", async ({ game }) => {
+    await game.call((p) => p.storm("moteur"));
+    await fly(game, 15.2);
+    expect(await flight(game)).toMatchObject({ crashed: true, farewell: "noir" });
+    await expect(game.page.locator("#black")).toHaveClass(/visible/);
+    await fly(game, 7);
+    await expect(game.page.locator("#black")).not.toHaveClass(/visible/);
+    await expect(game.speech()).toContainText("tu m'entends");
+
+    // Chaque réplique est affichée au-dessus de Lucien, dans l'écran
+    const seen = await game.call((p) => {
+      const boxes: { text: string; alive: boolean; left: number; right: number; top: number; bottom: number }[] = [];
+      for (let t = 0; t < 60 && p.flight(); t += 0.25) {
+        p.fly(0.25);
+        const el = document.getElementById("speech")!;
+        const f = p.flight();
+        if (!f || !el.classList.contains("visible")) continue;
+        const b = el.getBoundingClientRect();
+        boxes.push({ text: el.textContent!, alive: f.lucienAlive, left: b.left, right: b.right, top: b.top, bottom: b.bottom });
+      }
+      return boxes;
+    });
+    for (const b of seen) {
+      expect(b.left).toBeGreaterThanOrEqual(0);
+      expect(b.right).toBeLessThanOrEqual(1280);
+      expect(b.top).toBeGreaterThanOrEqual(0);
+      expect(b.bottom).toBeLessThanOrEqual(720);
+      if (b.text.startsWith("Lucien«")) expect(b.alive, b.text).toBe(true); // mort, il ne parle plus
+    }
+    const said = seen.map((b) => b.text).join("\n");
+    expect(said).toContain("Prends-la, Henri");
+    expect(seen.at(-1)!.text).toContain("Lucien ?… Lucien !");
+    expect(seen.at(-1)!.alive).toBe(false);
+
+    expect(await game.call((p) => p.flight())).toBeNull();
+    expect((await game.state()).started).toBe(true);
+  });
+
+  test("on peut passer la scène de l'épave", async ({ game }) => {
+    await game.call((p) => p.farewell());
+    await fly(game, 12);
+    await expect(game.speech()).toContainText("jambes");
+    await game.skipFlight();
+    await game.step(0.1);
+    await expect(game.page.locator("#speech")).not.toHaveClass(/visible/);
+    await expect(game.page.locator("#black")).not.toHaveClass(/visible/);
   });
 
   test("le bouton passe le prologue, et les touches de vol ne font pas agir Henri", async ({ game }) => {
