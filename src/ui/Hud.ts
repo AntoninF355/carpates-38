@@ -217,7 +217,9 @@ export class Hud {
   }
 
   /** Écran noir entre deux moments de l'histoire, avec une phrase ; null pour rendre la vue. */
-  setBlack(text: string | null) {
+  /** `cut` : le noir tombe d'un coup, sans fondu. */
+  setBlack(text: string | null, cut = false) {
+    this.blackEl.classList.toggle("cut", cut);
     this.blackEl.classList.toggle("visible", text !== null);
     if (text !== null) this.blackEl.firstElementChild!.textContent = text;
   }

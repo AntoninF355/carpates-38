@@ -38,6 +38,9 @@ const SNOW = Color3.FromHexString("#eef3fa");
 const ROCK = Color3.FromHexString("#5d5a63");
 const WOODS = Color3.FromHexString("#24382f");
 
+/** Là où l'avion tombe : un bas de vallée boisé. */
+export const CRASH = { x: 720, z: 4640 };
+
 function buildTile(scene: Scene): Mesh {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -81,11 +84,13 @@ function buildTile(scene: Scene): Mesh {
   // Des sapins sur les pentes basses : ils donnent l'échelle et la vitesse
   const tree = Color3.FromHexString("#1d3129");
   const frosted = Color3.FromHexString("#7d929b");
-  for (let n = 0; n < 6500; n++) {
-    const x = random() * PERIOD;
-    const z = random() * PERIOD;
+  const WOOD_TREES = 420;
+  for (let n = 0; n < 6500 + WOOD_TREES; n++) {
+    const wood = n >= 6500; // une forêt serrée autour du lieu de la chute
+    const x = wood ? CRASH.x + (random() - 0.5) * 520 : random() * PERIOD;
+    const z = wood ? CRASH.z + (random() - 0.62) * 900 : random() * PERIOD;
     const y = groundAt(x, z);
-    if (y > 1500 || noise(x, z, 23) < 0.42) continue;
+    if (y > 1500 || (!wood && noise(x, z, 23) < 0.42)) continue;
     const h = 20 + random() * 16;
     const r = h * 0.3;
     const top = new Vector3(x, y + h, z);
